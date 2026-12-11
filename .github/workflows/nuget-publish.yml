@@ -1,0 +1,48 @@
+# Pushes R4V9N1.Runeskald to nuget.org with Trusted Publishing: a key that lasts one hour is made for each run,
+# so no API key is ever stored. The package is built outside GitHub (the build needs Valheim's own assemblies) and
+# attached to the GitHub release; this job only checks it and pushes it.
+name: Publish to NuGet
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v1.1.3
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the package from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.nupkg' --dir pkg
+          count=$(find pkg -name '*.nupkg' | wc -l)
+          if [ "$count" -ne 1 ]; then echo "Release $TAG must carry exactly one .nupkg, found $count"; exit 1; fi
+          expected="R4V9N1.Runeskald.${TAG#v}.nupkg"
+          file=$(find pkg -name '*.nupkg')
+          if [ "$(basename "$file")" != "$expected" ]; then echo "Release $TAG carries $(basename "$file"), expected $expected"; exit 1; fi
+          echo "PACKAGE=$file" >> "$GITHUB_ENV"
+
+      - name: NuGet login (one-hour key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        env:
+          NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$PACKAGE" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

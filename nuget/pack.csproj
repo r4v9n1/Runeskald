@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Packs R4V9N1.Runeskald from a finished release; it builds nothing.
+       dotnet pack nuget/pack.csproj -p:Version=1.1.3 -p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoBuild>true</NoBuild>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NuspecFile>Runeskald.nuspec</NuspecFile>
+    <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>
+    <NuspecProperties>version=$(Version);libdir=$(LibDir)</NuspecProperties>
+  </PropertyGroup>
+  <Target Name="CheckInputs" BeforeTargets="GenerateNuspec">
+    <Error Condition="'$(Version)' == '' Or '$(Version)' == '1.0.0'" Text="Pass -p:Version=MAJOR.MINOR.PATCH of the release." />
+    <Error Condition="!Exists('$(LibDir)\Runeskald.dll') Or !Exists('$(LibDir)\Runeskald.xml') Or !Exists('$(LibDir)\Runeskald.pdb')" Text="LibDir must hold Runeskald.dll, Runeskald.xml and Runeskald.pdb of the release." />
+  </Target>
+</Project>

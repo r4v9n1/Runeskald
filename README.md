@@ -250,6 +250,15 @@ loaded by .NET Framework, and the script then checks them in the assembly's meta
 `BepInEx\plugins\Runeskald\`. Release packaging (Thunderstore zip, privacy and API gates) is done by a separate
 private script and is not part of this repository.
 
+## Releasing to NuGet
+
+The package is made from the finished release, not built again: `dotnet pack nuget/pack.csproj -p:Version=1.1.3
+-p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out`. Attach `R4V9N1.Runeskald.<version>.nupkg` to a GitHub
+release tagged `v<version>`; `.github/workflows/nuget-publish.yml` then pushes it to nuget.org with Trusted Publishing
+(a one-hour key per run, no stored API key). One-time setup: a Trusted Publishing policy on nuget.org for owner
+`r4v9n1`, repository `Runeskald`, workflow file `nuget-publish.yml`, and the repository secret `NUGET_USER` set to the
+nuget.org profile name.
+
 ## License
 
 MIT (see `LICENSE`). Copyright (c) 2026 R4V9N1.

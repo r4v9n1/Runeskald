@@ -49,6 +49,10 @@ in the next MAJOR. Every release is checked against the previous one by the buil
 
 I use AI to review code, assist with optimization and integrity; I manually test and review every mod, and all decisions and code remain my own.
 
+## License
+
+MIT, Copyright (c) 2026 R4V9N1. Source: https://github.com/r4v9n1/Runeskald
+
 ## Requirements
 
 - BepInExPack Valheim

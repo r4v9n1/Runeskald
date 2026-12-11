@@ -20,9 +20,9 @@
     </dependencies>
   </metadata>
   <files>
-    <file src="Runeskald.dll" target="lib\net472" />
-    <file src="Runeskald.xml" target="lib\net472" />
-    <file src="Runeskald.pdb" target="lib\net472" />
+    <file src="$libdir$\Runeskald.dll" target="lib\net472" />
+    <file src="$libdir$\Runeskald.xml" target="lib\net472" />
+    <file src="$libdir$\Runeskald.pdb" target="lib\net472" />
     <file src="README.md" target="" />
     <file src="icon.png" target="" />
   </files>
