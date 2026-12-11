@@ -1,0 +1,10 @@
+{
+  "name": "RuneskaldModTemplate",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "A Valheim mod built on Runeskald.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2350",
+    "R4V9N1-Runeskald-1.0.1"
+  ]
+}

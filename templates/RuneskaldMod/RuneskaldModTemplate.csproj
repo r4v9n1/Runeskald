@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Valheim mod on Runeskald (made with: dotnet new runeskald-mod -n <Name>). -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>RuneskaldModTemplate</AssemblyName>
+    <RootNamespace>RuneskaldModTemplate</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <!-- Where Valheim is installed, with BepInExPack_Valheim and Runeskald installed into it: set the environment
+         variable VALHEIM_INSTALL to your Valheim folder once (the name other Valheim mod projects use), or build with
+         dotnet build -p:ValheimDir="D:\Games\Valheim", or set any of the four paths in a Directory.Build.props.
+         A mod manager profile keeps BepInEx and Runeskald in the profile folder: set BepInExCoreDir and RuneskaldDll to it. -->
+    <ValheimDir Condition="'$(ValheimDir)' == ''">$(VALHEIM_INSTALL)</ValheimDir>
+    <GameManagedDir Condition="'$(GameManagedDir)' == ''">$(ValheimDir)\valheim_Data\Managed</GameManagedDir>
+    <BepInExCoreDir Condition="'$(BepInExCoreDir)' == ''">$(ValheimDir)\BepInEx\core</BepInExCoreDir>
+    <RuneskaldDll Condition="'$(RuneskaldDll)' == ''">$(ValheimDir)\BepInEx\plugins\Runeskald\Runeskald.dll</RuneskaldDll>
+
+    <!-- Line numbers in error traces without your folder names in the .pdb. -->
+    <DebugType>portable</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=$(AssemblyName)</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Runeskald"><HintPath>$(RuneskaldDll)</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_valheim"><HintPath>$(GameManagedDir)\assembly_valheim.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_utils"><HintPath>$(GameManagedDir)\assembly_utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- A clear message instead of dozens of missing-type errors when a path is wrong. -->
+  <Target Name="CheckValheimPaths" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(ValheimDir)' == '' And '$(GameManagedDir)' == '\valheim_Data\Managed'" Text="Valheim folder not set: set the environment variable VALHEIM_INSTALL to your Valheim folder, or build with -p:ValheimDir=&quot;your Valheim folder&quot;." />
+    <Error Condition="!Exists('$(GameManagedDir)\assembly_valheim.dll')" Text="Valheim not found: $(GameManagedDir)\assembly_valheim.dll is missing. Build with -p:ValheimDir=&quot;your Valheim folder&quot; or set GameManagedDir." />
+    <Error Condition="!Exists('$(BepInExCoreDir)\BepInEx.dll')" Text="BepInEx not found: $(BepInExCoreDir)\BepInEx.dll is missing. Install BepInExPack_Valheim or set BepInExCoreDir." />
+    <Error Condition="!Exists('$(RuneskaldDll)')" Text="Runeskald not found: $(RuneskaldDll) is missing. Install R4V9N1-Runeskald (its plugins\Runeskald folder) or set RuneskaldDll." />
+  </Target>
+</Project>

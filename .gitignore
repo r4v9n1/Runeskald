@@ -1,0 +1,3 @@
+# Build output of the template and example projects
+bin/
+obj/

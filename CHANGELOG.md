@@ -1,0 +1,165 @@
+# Changelog
+
+## 1.1.3
+
+- Hotkeys read their modifier keys only on the frame the main key fires (as BepInEx itself does), and the hotkey list is
+  copied only when a hotkey is added or removed: no garbage every frame.
+- Network: queued Runeskald messages wait while the connection's send queue holds more than 8 KiB (new
+  `RuneNet.SendQueueLimitBytes`), so a large message no longer holds back the game's own world updates.
+- Content: registering content from an `ObjectDBReady` handler no longer re-enters the table setup and fires
+  `ObjectDBReady` again (it could loop until the game crashed); the new content is put in once more instead.
+- Translations: adding one word writes only that word into the live table, not every word again.
+
+## 1.1.2
+
+- Join check: the Copy list gives each mod its Hexium link first, then its Thunderstore link (1.1.0 and 1.1.1 gave
+  Thunderstore only). New `PackageIds.HexiumUrl(id)`.
+- Admin panel more compact: smaller text (15), headings (19), rows and buttons (26 high), text fields with the same text
+  size, and every setting row shows its name on the left and its control on the right.
+- GameUI.CreateToggle fits the copied PvP box and tick to the toggle's size (22 px, or the new `size` overload) and
+  drops the PvP label, so checkboxes are no longer much larger than the text beside them.
+
+## 1.1.1
+
+- GameUI.CreateText gives the text the game font before it starts, so Runeskald windows and mods that use it no longer
+  log "The LiberationSans SDF Font Asset was not found" once per text; texts made under a hidden window keep the
+  TextMeshPro default settings (word wrap, kerning).
+
+## 1.1.0
+
+- New module Runeskald.Shared (SharedObjects) for any mod: RequestOwnership asks the current owner of a chest or any
+  network object for it, the way the game hands over a chest when it is opened, so two games never change one object
+  from old data (lost or duplicated items). Open chests and chests the player may not open stay with their owner; mods
+  add their own checks with AddGuard, keep an object during a change with Hold, and send requests to whoever owns an
+  object with SendToOwner. Works in single player, on a host, on joined clients and on a dedicated server; the server
+  needs no Runeskald for it, an owner without Runeskald answers NoAnswer after the time-out so mods can fall back.
+- RequestOwnershipAll asks the owners of several objects at once and calls back once, when every one has answered (for
+  example a sort that fills many chests).
+- SendToOwner messages that reach a game which just handed the object over now follow it to the new owner (and wait up
+  to 3 s for the hand-over data), so a mod's request, acknowledgement or refund is not lost during a hand-over. A
+  message is never sent back to a game that forwarded it; one that reaches a game which just gave the object to the
+  sender itself goes back to the sender after the wait. Two hand-overs of one object within about 3 s can still drop a
+  message; that is logged.
+- Shared.OwnershipSet: objects a mod wants to own while an activity lasts (a build hammer out, a crafting window open).
+  It asks the owners in the background, a few at a time, never claims an object another game owns and never gives one
+  away. An object the mod used (MarkUsed) is kept for up to 10 s, so while one player keeps using a chest another
+  player's game waits and gets it after the use stops; an object lost to another game is asked for again only while
+  the mod says it is needed; an owner that does not answer (no Runeskald) is skipped for 60 s.
+- Holds are now per holder: Release ends only the hold placed with Hold, an OwnershipSet's Stop ends only its own
+  keeps. After an owner grants a request, the asking game waits up to 3 s more for the object's data instead of
+  answering NoAnswer when the data is slow.
+- Join check: a refused player gets a Copy list button on the connect-error screen. It copies every reason, grouped
+  (install, change version, update, remove, ask the server admin), each with its Hexium/Thunderstore link (Hexium first) when
+  the package is known. The screen shows at most 8 lines and "...and N more". Package ids come from `[RuneskaldMod(ThunderstorePackage =
+  "Namespace-Name")]` or the mod manager's install folder; manual installs get no link. The full list is also in the log.
+  `ModCompat.LastRefusalProblems`, `LastRefusalText`, `CopyLastRefusal()`, `PackageId(guid)`.
+- Join check: content fingerprint. Items, pieces, networked prefabs, recipes, status effects, conversions and skills
+  registered through Runeskald are compared per mod at join (identity only). New server config `[Join] ContentMismatch`
+  in r4v9n1.runeskald.cfg: Warn (default) lets the player in and shows what differs (center message, console, log,
+  `ModCompat.ContentDiffers`); Refuse refuses the join with one line per differing mod. Clients older than 1.1.0 send no
+  content report: under Refuse they are refused with "install Runeskald 1.1.0 or newer". Players and servers on 1.0.x
+  still join each other as before. `ContentModule.Entries` / `Fingerprint`, `ModCompat.ContentPolicy`, `ServerContent`,
+  `ClientContent(peer)`.
+- Fix: a prefab or recipe added through `Items.Add` / `Pieces.Add` was logged (and counted) as Runeskald's own; it now
+  names the mod that called `Items.Add` / `Pieces.Add`.
+- Not done: mod requirements in the server browser. The game's server list has no room for them that every server and
+  client reads safely, so it was left out.
+- Admin panel (Ctrl+F7, "Admin panel / Hotkey" in r4v9n1.runeskald.cfg): Mods (the server's mods against every player's),
+  Players (each player's Runeskald, mods and ping), Config (every synced entry with its server value; admins change
+  ServerEnforced values live) and Report tabs. Mods add their own tabs with `AdminPanel.AddTab`. Never shown on a
+  dedicated server. New namespace Runeskald.Admin: `AdminQueries.RequestOverview`, `RequestConfigView`,
+  `RequestServerReport` (admin only, checked by the server; needs the server's Runeskald 1.1.0 or newer).
+- Server-confirmed config edits: `ConfigSync.RequestEdit` gets exactly one answer (Applied, Unchanged, BadValue,
+  OutOfRange, ServerOnly, NotAdmin, NoAnswer, ...) with the value in force; `ConfigSync.EditAnswered` fires for every
+  answer, also for changes made in ConfigurationManager, so a refused change is no longer silent. `ConfigSync.Configs`,
+  `ModConfig.Entries` list what is synced.
+- `runeskald report [local]` console command and the panel's Report tab write a support report to
+  BepInEx/Runeskald/reports (versions, mods, patch modules, config sync, network and ownership state, recent warnings,
+  `RuneskaldReport.AddSection` sections of mods, the server's part for admins) and copy it to the clipboard. Player and
+  world names, platform ids, IP addresses, paths and the OS user name are removed. "Report / Keep files" keeps the
+  newest 10.
+- UI: `GameUI.CreateScrollList`, `CreateToggle`, `CreateInputField` and `CloseOnEscape` (Escape closes the topmost mod
+  window instead of opening the game menu).
+- Input: `InputState.IsTyping` is also true while a text field of a mod window has focus.
+- `ModCompat.ServerMods` (the server's announced mods) and `NetPeer.Stats` (messages, bytes, refusals and queues per
+  connection).
+
+- New module Runeskald.State (SyncedState) for any mod: key/value stores the server owns. Joining clients get a full
+  copy, then only the changes; Changed fires on every peer. Players ask for changes with Request, checked on the server
+  by ClientWrites (None, AdminOnly, Anyone) and the store's Validator; server code uses Set and CompareAndSet. Persist
+  keeps values in the world save (SchemaVersion and Migrate upgrade old saves; saves from a newer mod version are loaded
+  and never overwritten). Typed values with Value<T>. A lost update is found and the store fetched again; a frame with
+  too many changes sends a full copy. Servers announce the feature in their join handshake, so clients on a server
+  without it get Ready at once with their defaults; a Request made before a store is Ready waits for it and never
+  reaches a server without synced state. World data ids starting with "runeskald.state." are now reserved.
+  Console: "runeskald state".
+
+## 1.0.1
+
+- Package: Runeskald.pdb no longer holds the build folder or a source repository link; error traces keep their line
+  numbers.
+
+## 1.0.0
+
+- First stable release: the public API is the one 0.2.4 had, now covered by the version promise. The server and every
+  player need the same Runeskald MAJOR version (1.x) to join; mods built for 0.2.x keep working unchanged.
+- Package: Runeskald.xml (API help for modders' editors) and a portable Runeskald.pdb (line numbers in error traces when
+  debug_enabled is on in doorstop_config.ini) ship next to Runeskald.dll.
+- Join check: every line a refused player sees names the mod, both versions and what to do (install the server's version,
+  disable the mod, update to the minimum, or ask the server admin).
+- Versions: Runeskald follows MAJOR.MINOR.PATCH; public API is removed or changed only in a new MAJOR, after being marked
+  [Obsolete] for at least one MINOR. Every Runeskald build checks its public API against the last release.
+
+## 0.2.4
+
+- Config sync: the player's cfg file never receives server values. While on a server, any save of a synced mod's file
+  (a changed setting, a config manager, Config.Save) writes the player's own values; server values stay in memory.
+- Session: each Runeskald session start step runs on its own, so one failing step is logged and the others and the
+  Started event still run.
+
+## 0.2.3
+
+- UI: InventoryHidden fires only when the inventory really closes (the game calls Hide every frame on the main menu and
+  while dead). A blocking mod window now also stops use, hotbar and other player actions, not only movement and camera.
+  The Runeskald canvas follows the game's GUI scale and resolution, through the game's own scaler. Windows made with
+  CreateWindow close when leaving a world.
+- Content: ObjectDBReady fires once per item table, also when a mod adds items inside VanillaReady. An item with the
+  same item name (m_shared.m_name) as another item is refused with an error, since the game would stack and count the
+  two as one. A conversion at a station without that kind of station, or for an input the station already converts, is
+  logged instead of dropped silently.
+- Lookups: Prefabs.Find and GameUI.Sprite list loaded assets again only after new assets may have loaded (a world
+  table, a bundle or asset loaded through Runeskald, or the new Prefabs.Refresh), not on every miss.
+- Translations: a resource named X.Translations.json is skipped with a warning instead of stopping the load; each file
+  loads on its own.
+- Spawns: entries added after zones loaded reach the spawn systems already running.
+
+## 0.2.2
+
+- Network: a compressed message that announces more than deflate can produce (1032:1) is refused before any memory is
+  set aside; the inflated size counts against the sender's byte budget and the channel's own limit is checked at the
+  first frame.
+- Network: on a server, a connection the game has not accepted yet (version, ban list, password) can use only
+  Runeskald's handshake; mod channels neither take its messages nor send to it, so server config never reaches it.
+- Network: a reply larger than its channel allows fails the request at once instead of waiting for the time-out.
+  Refusals are logged once per connection.
+- Sync: a mod whose config cannot be sent (a value over 64 KiB) is left out with an error; the other mods still sync.
+  A player's change of an entry the server leaves unlocked is kept after leaving the server.
+- Commands: tab completion asks the command for its options every time.
+
+## 0.2.1
+
+- Map: `MapPins.IsReady` is true inside the `MapReady` handler, so pins added there are kept.
+- Commands: a command added in `Awake` is checked against the game's own commands once the game fills its table;
+  a clash is refused with an error in the log instead of replacing or being replaced silently.
+- Worldgen: `Spawns.Add` and `Vegetation.Add` refuse an entry without a prefab (return false) and never pass one to
+  the game's loops.
+- Sync: on a client, `ModConfig.Ready` waits for the server's snapshot, which a Runeskald server now always sends
+  (empty too); with a server without Runeskald it fires at once. `WhenReady` called before a session (in `Awake`)
+  waits for that session instead of being dropped.
+- Data: `WorldData.For` handles always use the world that is loaded now; a world file that cannot be read is never
+  overwritten that session, and an invalid one is kept as `.unreadable`. The docs no longer claim cloud-save support.
+
+## 0.2.0
+
+- First full release of the library modules (sync, network, compatibility, content, UI, input, commands, map, data,
+  worldgen).

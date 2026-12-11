@@ -1,0 +1,9 @@
+{
+    "name":  "Runeskald",
+    "version_number":  "1.1.3",
+    "website_url":  "",
+    "description":  "Shared library for Valheim mods: safe networking, server config sync, version checks, items, UI, hotkeys, commands, map pins, save data and spawns. Single player, host, client and dedicated server. Required by R4V9N1 mods.",
+    "dependencies":  [
+                         "denikson-BepInExPack_Valheim-5.4.2350"
+                     ]
+}

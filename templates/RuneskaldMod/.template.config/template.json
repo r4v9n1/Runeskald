@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "R4V9N1",
+  "classifications": [ "Valheim", "BepInEx", "Mod", "Runeskald" ],
+  "identity": "R4V9N1.Runeskald.ModTemplate",
+  "name": "Valheim mod with Runeskald",
+  "description": "A BepInEx plugin for Valheim that uses the Runeskald library: version check on join, a setting the server decides, and a console command.",
+  "shortName": "runeskald-mod",
+  "sourceName": "RuneskaldModTemplate",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}
