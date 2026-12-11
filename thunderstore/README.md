@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.1.3**
+Current release: **1.1.4**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -38,6 +38,15 @@ Depend on it with `[BepInDependency("r4v9n1.runeskald", "0.2.4")]` and reference
 `<Private>false</Private>`. The plugin GUID `r4v9n1.runeskald` never changes. `Runeskald.xml` next to the DLL gives your
 editor the API help, and `Runeskald.pdb` gives line numbers in error traces when `debug_enabled = true` in `doorstop_config.ini`.
 
+Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
+
+```xml
+<PackageReference Include="R4V9N1.Runeskald" Version="1.1.4" PrivateAssets="all" ExcludeAssets="runtime" />
+```
+
+`ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own
+package. Source, a working example mod and the full API page: https://github.com/r4v9n1/Runeskald
+
 ### Versions and compatibility
 
 Versions are MAJOR.MINOR.PATCH. A mod built against one Runeskald keeps working with every later release of the same
@@ -51,7 +60,8 @@ I use AI to review code, assist with optimization and integrity; I manually test
 
 ## License
 
-MIT, Copyright (c) 2026 R4V9N1. Source: https://github.com/r4v9n1/Runeskald
+MIT, Copyright (c) 2026 R4V9N1. Source: https://github.com/r4v9n1/Runeskald. The license text is in `LICENSE` in this
+package.
 
 ## Requirements
 

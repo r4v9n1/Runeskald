@@ -21,7 +21,7 @@ namespace Runeskald
         public const string PluginGuid = "r4v9n1.runeskald";
         public const string Guid = PluginGuid;
         public const string Name = "Runeskald";
-        public const string PluginVersion = "1.1.3";
+        public const string PluginVersion = "1.1.4";
         public const string Version = PluginVersion;
         /// <summary>Runeskald's Thunderstore package id, used for its download link when a join is refused.</summary>
         public const string ThunderstorePackage = "R4V9N1-Runeskald";

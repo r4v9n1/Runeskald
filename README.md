@@ -76,7 +76,7 @@ data, a request to the server, a hotkey, a window, map pins and commands), each 
 From NuGet (one line in your .csproj; the package holds the same DLL and help file as the release):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.1.3" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.1.4" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your output. Or by hand: get `Runeskald.dll` and `Runeskald.xml` from the release zip (`plugins/Runeskald/`) or from a mod manager's profile, and
@@ -252,7 +252,7 @@ private script and is not part of this repository.
 
 ## Releasing to NuGet
 
-The package is made from the finished release, not built again: `dotnet pack nuget/pack.csproj -p:Version=1.1.3
+The package is made from the finished release, not built again: `dotnet pack nuget/pack.csproj -p:Version=1.1.4
 -p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out`. Attach `R4V9N1.Runeskald.<version>.nupkg` to a GitHub
 release tagged `v<version>`; `.github/workflows/nuget-publish.yml` then pushes it to nuget.org with Trusted Publishing
 (a one-hour key per run, no stored API key). One-time setup: a Trusted Publishing policy on nuget.org for owner
@@ -270,4 +270,5 @@ MIT (see `LICENSE`). Copyright (c) 2026 R4V9N1.
 CheckMyStuff 1.1.1, LightMyFire 1.2.1 and BrennivinProtection 1.0.18 before release. 1.1.1 fixes the game log font
 warnings of GameUI texts. 1.1.2 makes the admin panel compact and gives Hexium links first in the join Copy list;
 its look is not yet checked in game. 1.1.3 removes small per-frame costs (hotkeys, network pacing) and a content
-re-entry loop. 1.0.1 was the first stable release.
+re-entry loop. 1.1.4 is a documentation update (MIT license, source on GitHub, NuGet package); its code is the same
+as 1.1.3. 1.0.1 was the first stable release.

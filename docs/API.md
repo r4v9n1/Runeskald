@@ -36,9 +36,9 @@ Runeskald: a shared library for Valheim mods. Mods depend on it with [BepInDepen
 - `const string Guid = "r4v9n1.runeskald"`
 - `const string Name = "Runeskald"`
 - `const string PluginGuid = "r4v9n1.runeskald"`
-- `const string PluginVersion = "1.1.3"`
+- `const string PluginVersion = "1.1.4"`
 - `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's Thunderstore package id, used for its download link when a join is refused.
-- `const string Version = "1.1.3"`
+- `const string Version = "1.1.4"`
 - `new RuneskaldPlugin()`
 
 ### Session

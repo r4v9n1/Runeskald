@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.4
+
+Documentation update: no behaviour changes, the code is the same as 1.1.3.
+
+- Runeskald is open source under the MIT license. The source is on GitHub (https://github.com/r4v9n1/Runeskald) and
+  the license text now ships in the package as `LICENSE`.
+- Mod makers can add Runeskald from NuGet with one line:
+  `<PackageReference Include="R4V9N1.Runeskald" Version="1.1.4" PrivateAssets="all" ExcludeAssets="runtime" />`.
+  `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output.
+- The Thunderstore page links the source and states the license, and the API help file (`Runeskald.xml`) no longer carries
+  internal notes in its comments.
+
 ## 1.1.3
 
 - Hotkeys read their modifier keys only on the frame the main key fires (as BepInEx itself does), and the hotkey list is
