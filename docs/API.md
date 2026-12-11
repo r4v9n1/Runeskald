@@ -37,7 +37,7 @@ Runeskald: a shared library for Valheim mods. Mods depend on it with [BepInDepen
 - `const string Name = "Runeskald"`
 - `const string PluginGuid = "r4v9n1.runeskald"`
 - `const string PluginVersion = "1.1.4"`
-- `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's Thunderstore package id, used for its download link when a join is refused.
+- `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.
 - `const string Version = "1.1.4"`
 - `new RuneskaldPlugin()`
 
@@ -170,7 +170,7 @@ Version handshake between client and server, and what the server has installed.
 - `static SemVer? ServerVersion(string guid)` - The server's version of a mod, when known and present.
 - `static ServerModState ServerHas(string guid)` - Whether the server has a mod. On a host or single player game, the local game is the server.
 - `static string LastRefusalText { get; }` - The full list of the last refused join, grouped with download links, as copied by the Copy list button; null when none.
-- `static string PackageId(string guid)` - The known Thunderstore package id of a local mod or a server mod, or null.
+- `static string PackageId(string guid)` - The known package id of a local mod or a server mod, or null.
 
 ### RuneskaldModAttribute
 
@@ -181,7 +181,7 @@ Put this on your BepInPlugin class to have Runeskald check, at join time, that s
 - `ModRequirement Requirement { get; }`
 - `new RuneskaldModAttribute(ModRequirement requirement, VersionMatch match)`
 - `string MinimumOtherVersion { get; set; }` - Optional lowest version of this mod accepted on the other side, e.g. "1.2.0".
-- `string ThunderstorePackage { get; set; }` - Optional Thunderstore package id "Namespace-Name" (e.g. "R4V9N1-InventoryLink"), used for download links when a join is refused. When unset, Runeskald reads it from the mod manager's install folder (<Namespace>-<Name>/manifest.json); an invalid value is logged and ignored.
+- `string ThunderstorePackage { get; set; }` - Optional package id "Namespace-Name" (e.g. "R4V9N1-InventoryLink"), used for download links when a join is refused. When unset, Runeskald reads it from the mod manager's install folder (<Namespace>-<Name>/manifest.json); an invalid value is logged and ignored.
 - `VersionMatch VersionRule { get; }`
 
 ### ServerModState
@@ -1092,7 +1092,7 @@ One reason a join is refused: which mod, the line shown to the player, and what 
 - `readonly string Guid` - The mod's GUID.
 - `readonly string Message` - The full line shown to the player; names the mod, both versions and what to do.
 - `readonly string ModName` - The mod's display name.
-- `string PackageId` - Thunderstore package id ("Namespace-Name") for a download link, null when unknown.
+- `string PackageId` - Package id ("Namespace-Name") for a download link, null when unknown.
 - `string ToString()` - The message.
 
 ### ConfigCodec
@@ -1381,7 +1381,7 @@ The content report that travels next to the hello (channel "runeskald/hello-ext"
 - `bool ContentNamesTruncated` - True when `HelloExt.ContentNames` was cut to fit the message.
 - `ContentHashes Content` - Content fingerprints by owner (record 1).
 - `ContentMismatchPolicy? Policy` - The server's content policy (record 4).
-- `Dictionary<string, string> PackageIds` - Mod GUID to Thunderstore package id (record 2).
+- `Dictionary<string, string> PackageIds` - Mod GUID to package id (record 2).
 - `HelloExtKind Kind` - Offer or Announce.
 - `List<ContentEntry> ContentNames` - Content names of the owners that differ (record 3, server to client only).
 - `new HelloExt()`
@@ -1505,7 +1505,7 @@ One mod as announced in a handshake.
 - `SemVer? MinimumOtherVersion` - Optional lowest version of this mod the announcing side accepts on the other side.
 - `string Guid`
 - `string Name`
-- `string PackageId` - Thunderstore package id ("Namespace-Name") of this mod, null when unknown. Filled locally and from the other side's content report; not part of the hello wire format v1.
+- `string PackageId` - Package id ("Namespace-Name") of this mod, null when unknown. Filled locally and from the other side's content report; not part of the hello wire format v1.
 - `VersionMatch Match`
 
 ### ModRequirement

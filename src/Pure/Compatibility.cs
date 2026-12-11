@@ -42,7 +42,7 @@ namespace Runeskald.Pure
         /// <summary>Optional lowest version of this mod the announcing side accepts on the other side.</summary>
         public SemVer? MinimumOtherVersion;
         /// <summary>
-        /// Thunderstore package id ("Namespace-Name") of this mod, null when unknown. Filled locally and from the other side's
+        /// Package id ("Namespace-Name") of this mod, null when unknown. Filled locally and from the other side's
         /// content report; not part of the hello wire format v1.
         /// </summary>
         public string PackageId;
@@ -92,7 +92,7 @@ namespace Runeskald.Pure
         public readonly SemVer? Needed;
         /// <summary>The version installed on the side that must change, when it has the mod.</summary>
         public readonly SemVer? Installed;
-        /// <summary>Thunderstore package id ("Namespace-Name") for a download link, null when unknown.</summary>
+        /// <summary>Package id ("Namespace-Name") for a download link, null when unknown.</summary>
         public string PackageId;
 
         /// <summary>A problem with only a message (<see cref="Action"/> is <see cref="ProblemAction.Other"/>).</summary>

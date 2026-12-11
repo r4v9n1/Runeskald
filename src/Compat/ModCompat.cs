@@ -25,7 +25,7 @@ namespace Runeskald.Compat
         /// <summary>Optional lowest version of this mod accepted on the other side, e.g. "1.2.0".</summary>
         public string MinimumOtherVersion { get; set; }
         /// <summary>
-        /// Optional Thunderstore package id "Namespace-Name" (e.g. "R4V9N1-InventoryLink"), used for download links when a join
+        /// Optional package id "Namespace-Name" (e.g. "R4V9N1-InventoryLink"), used for download links when a join
         /// is refused. When unset, Runeskald reads it from the mod manager's install folder (&lt;Namespace&gt;-&lt;Name&gt;/manifest.json);
         /// an invalid value is logged and ignored.
         /// </summary>
@@ -114,7 +114,7 @@ namespace Runeskald.Compat
             return ClientContents.TryGetValue(client, out s) ? s : ContentState.Unknown;
         }
 
-        /// <summary>The known Thunderstore package id of a local mod or a server mod, or null.</summary>
+        /// <summary>The known package id of a local mod or a server mod, or null.</summary>
         public static string PackageId(string guid)
         {
             if (string.IsNullOrEmpty(guid)) return null;

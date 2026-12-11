@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Packed from the released, checked plugins/Runeskald files (Runeskald.dll, .xml, .pdb), so the NuGet DLL is the
-     same file players get from Thunderstore and Hexium. Version is given at pack time: -Version <manifest version>. -->
+     same file players get from Hexium/Thunderstore. Version is given at pack time: -Version <manifest version>. -->
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
     <id>R4V9N1.Runeskald</id>
@@ -8,13 +8,13 @@
     <title>Runeskald</title>
     <authors>R4V9N1</authors>
     <license type="expression">MIT</license>
-    <projectUrl>https://thunderstore.io/c/valheim/p/R4V9N1/Runeskald/</projectUrl>
+    <projectUrl>https://valheim.hexium.gg/mods/R4V9N1/Runeskald</projectUrl>
     <repository type="git" url="https://github.com/r4v9n1/Runeskald.git" />
     <icon>icon.png</icon>
     <readme>README.md</readme>
     <description>Shared library for Valheim BepInEx mods: safe networking, server config sync, version checks, items, UI, hotkeys, commands, map pins, save data and spawns. Compile-time reference only: players install Runeskald from Thunderstore or Hexium.</description>
     <releaseNotes>https://github.com/r4v9n1/Runeskald/blob/main/CHANGELOG.md</releaseNotes>
-    <tags>valheim bepinex modding library harmony thunderstore</tags>
+    <tags>valheim bepinex modding library harmony hexium thunderstore</tags>
     <dependencies>
       <group targetFramework=".NETFramework4.7.2" />
     </dependencies>

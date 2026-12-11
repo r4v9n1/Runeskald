@@ -4,7 +4,7 @@ Shared library for Valheim BepInEx mods: safe networking, server config sync, ve
 commands, map pins, save data and spawns. Single player, host, client and dedicated server.
 
 This package is for **compiling** a mod against Runeskald. Players install Runeskald itself from
-[Thunderstore](https://thunderstore.io/c/valheim/p/R4V9N1/Runeskald/) or Hexium, so your mod must not ship
+[Hexium](https://valheim.hexium.gg/mods/R4V9N1/Runeskald)/[Thunderstore](https://thunderstore.io/c/valheim/p/R4V9N1/Runeskald/), so your mod must not ship
 `Runeskald.dll`. Reference it like this:
 
 ```xml
@@ -17,6 +17,6 @@ a dependency of your own package. Reference BepInEx, Harmony and the game assemb
 Then declare the dependency for players:
 
 - in the plugin: `[BepInDependency(RuneskaldPlugin.Guid, "1.0.1")]`;
-- in your Thunderstore `manifest.json`: `"R4V9N1-Runeskald-1.0.1"` (or newer) in `dependencies`.
+- in your package `manifest.json` (Hexium/Thunderstore): `"R4V9N1-Runeskald-1.0.1"` (or newer) in `dependencies`.
 
 Guide, API reference and source: https://github.com/r4v9n1/Runeskald (MIT license).

@@ -58,7 +58,7 @@ named here is listed, with its help text, in the [API reference](docs/API.md).
 ### Start from the template
 
 `templates/RuneskaldMod` is a `dotnet new` template that makes all of the steps below for you: a project with the
-references, the plugin with `[RuneskaldMod]`, a synced setting and a console command, and the Thunderstore files.
+references, the plugin with `[RuneskaldMod]`, a synced setting and a console command, and the mod package files.
 
 ```powershell
 dotnet new install path\to\Runeskald\templates\RuneskaldMod
@@ -93,7 +93,7 @@ reference the DLL without copying it into your output (players install Runeskald
 Declare the dependency in two places, with the lowest Runeskald version your mod needs:
 
 - in the plugin: `[BepInDependency(RuneskaldPlugin.Guid, "1.0.1")]`, so BepInEx loads Runeskald first;
-- in the Thunderstore `manifest.json`: `"R4V9N1-Runeskald-1.0.1"` in `dependencies`, so mod managers install it.
+- in the package `manifest.json` (Hexium/Thunderstore): `"R4V9N1-Runeskald-1.0.1"` in `dependencies`, so mod managers install it.
 
 Any newer 1.x Runeskald works with a mod built against 1.0.1: the release gate refuses a Runeskald that removes or
 changes public API without a new major version.
@@ -247,7 +247,7 @@ Run `check-game-members.ps1` after every Valheim update: it checks that every pa
 and that Runeskald's hash formula (skill ids) matches the game's. Use PowerShell 7: some game types (Player) cannot be
 loaded by .NET Framework, and the script then checks them in the assembly's metadata tables by name and argument count.
 `-SkipTests` builds without the unit tests. To try a build, copy `Runeskald.dll` (with its .xml and .pdb) to
-`BepInEx\plugins\Runeskald\`. Release packaging (Thunderstore zip, privacy and API gates) is done by a separate
+`BepInEx\plugins\Runeskald\`. Release packaging (the Hexium/Thunderstore zip, privacy and API gates) is done by a separate
 private script and is not part of this repository.
 
 ## Releasing to NuGet

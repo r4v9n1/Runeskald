@@ -8,7 +8,7 @@ using Runeskald.Pure;
 namespace Runeskald.Compat
 {
     /// <summary>
-    /// Finds a mod's Thunderstore package id: the [RuneskaldMod(ThunderstorePackage = ...)] value, else the mod manager install
+    /// Finds a mod's package id: the [RuneskaldMod(ThunderstorePackage = ...)] value, else the mod manager install
     /// folder (BepInEx/plugins/&lt;Namespace&gt;-&lt;Name&gt;/ with manifest.json naming &lt;Name&gt;). Manual installs get none.
     /// </summary>
     internal static class PackageIdLookup

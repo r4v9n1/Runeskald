@@ -27,7 +27,7 @@ namespace Runeskald.Pure
         public HelloExtKind Kind;
         /// <summary>Content fingerprints by owner (record 1).</summary>
         public ContentHashes Content;
-        /// <summary>Mod GUID to Thunderstore package id (record 2).</summary>
+        /// <summary>Mod GUID to package id (record 2).</summary>
         public Dictionary<string, string> PackageIds;
         /// <summary>Content names of the owners that differ (record 3, server to client only).</summary>
         public List<ContentEntry> ContentNames;

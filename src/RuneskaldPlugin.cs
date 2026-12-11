@@ -23,7 +23,7 @@ namespace Runeskald
         public const string Name = "Runeskald";
         public const string PluginVersion = "1.1.4";
         public const string Version = PluginVersion;
-        /// <summary>Runeskald's Thunderstore package id, used for its download link when a join is refused.</summary>
+        /// <summary>Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.</summary>
         public const string ThunderstorePackage = "R4V9N1-Runeskald";
 
         internal static RuneskaldPlugin Instance { get; private set; }

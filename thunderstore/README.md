@@ -18,7 +18,7 @@ on the server.
 - **Content**: items, pieces, recipes, status effects, station conversions and custom skills that stay in the save.
 - **UI and input**: windows and controls copied from the game's own inventory screen; hotkeys that are ignored while typing.
 - **Shared objects**: a mod asks a chest's (or any object's) current owner for it, the way the game does when a chest is opened, so two players never change one chest from old data and items are never lost or duplicated.
-- **Clear join refusals**: a refused player gets a "Copy list" button with every mod to install, update or remove and its Hexium and Thunderstore links (Hexium first); servers can also compare mod content (warn by default).
+- **Clear join refusals**: a refused player gets a "Copy list" button with every mod to install, update or remove and its Hexium/Thunderstore links (Hexium first); servers can also compare mod content (warn by default).
 - **Admin panel**: admins see the server's players, mods and synced settings in game and change settings with a confirmed answer; `runeskald report` writes one support file.
 - **Synced state**: key/value data the server owns, copied to every player and kept in the world save.
 - **Commands, map pins, per-character and per-world save data, creature spawns and vegetation.**
