@@ -35,6 +35,11 @@ namespace Runeskald.Tests
             Run("Token bucket burst and refill", TokenBucketWorks);
             Run("WireLimits.Validate rejects bad settings", LimitsValidate);
             Run("SemVer parsing and ordering", SemVerWorks);
+            Run("ModelRules: pink materials, placeholder note, networking", ModelRulesWork);
+            Run("ModServices: ids, one provider per id, owner check", ServiceIdsAndProviders);
+            Run("ModServices: missing reasons, versions, type mismatch without a cast", ServiceLookupReasons);
+            Run("ModServices: a waiting callback fires once in either load order", ServiceCallbacksFireOnce);
+            Run("ItemValues: key prefix, byte limits per key, value and mod, stack warning", ItemKeyRulesWork);
             Run("Compatibility: matching lists pass", CompatPass);
             Run("Compatibility: EveryoneMustHave missing on client", CompatMissingClient);
             Run("Compatibility: EveryoneMustHave missing on server", CompatMissingServer);
@@ -53,6 +58,11 @@ namespace Runeskald.Tests
             Run("Compatibility problems carry action, mod name and both versions", JoinProblemActions);
             Run("Handshake mismatch problem points at Runeskald", JoinHandshakeProblem);
             Run("Join report: grouped list with links, no link when id unknown", JoinClipboardText);
+            Run("Jotunn: hello entries are NotChecked, skip listed ids", JotunnHelloEntriesUnchecked);
+            Run("Jotunn: its mods never make Runeskald refuse a join", JotunnEntriesNeverRefuse);
+            Run("Jotunn: ServerHas asks Jotunn when the hello does not name the mod", JotunnServerAnswer);
+            Run("Jotunn: rule names and report lines", JotunnNamesAndReport);
+            Run("Jotunn: join log names mods the server lacks or has in another version", JotunnServerDifferences);
             Run("Join report: screen text is capped with 'and N more'", JoinScreenText);
             Run("Join report: reject text bytes are unchanged for 1.0.x clients", JoinRejectTextBytesUnchanged);
             Run("Hello ext round trip (offer and announce)", JoinExtRoundTrip);
@@ -173,6 +183,7 @@ namespace Runeskald.Tests
             Run("Recent log lines keep the newest 50, in order, oldest dropped first", RecentLinesKeepNewest);
             Run("Traffic counter adds sent, received and refused messages and bytes", TrafficCounterAdds);
             Run("Admin codec: overview round trip keeps every field and mod list", AdminOverviewRoundTrip);
+            Run("Admin list: full id or, for Steam, the bare number, as the server reads it", AdminListForms);
             Run("Admin codec: config view round trip with options, min, max and flags", AdminConfigViewRoundTrip);
             Run("Admin codec refuses truncated data, trailing bytes, over-limit counts and unknown protocols", AdminCodecRefusesBadInput);
             Run("Admin codec cuts long text on a UTF-8 character boundary", AdminCodecCutsOnCharacterBoundary);
@@ -616,6 +627,19 @@ namespace Runeskald.Tests
             Check(!ConfigCodec.TryReadSnapshots(longer, out back, out error), "trailing refused");
             string guid; ConfigValue v;
             Check(!ConfigCodec.TryReadEdit(Random(40, 4), out guid, out v, out error), "random edit refused");
+        }
+
+        // Measured on a dedicated server whose adminlist.txt held the bare Steam number: the server said admin, the client did not.
+        private static void AdminListForms()
+        {
+            var bare = new List<string> { "76561190000000001" };
+            var full = new List<string> { "Steam_76561190000000001" };
+            Check(AdminRules.AdminListHas(bare, "Steam", "76561190000000001", "Steam_76561190000000001"), "bare Steam number");
+            Check(AdminRules.AdminListHas(full, "Steam", "76561190000000001", "Steam_76561190000000001"), "full Steam id");
+            Check(!AdminRules.AdminListHas(bare, "Steam", "76561190000000002", "Steam_76561190000000002"), "another player");
+            Check(!AdminRules.AdminListHas(bare, "Xbox", "76561190000000001", "X76561190000000001"), "a bare number is a Steam id only");
+            Check(AdminRules.AdminListHas(new List<string> { "X42" }, "Xbox", "42", "X42"), "full id of another platform");
+            Check(!AdminRules.AdminListHas(null, "Steam", "1", "Steam_1") && !AdminRules.AdminListHas(bare, "Steam", "", ""), "no list or no id");
         }
     }
 }

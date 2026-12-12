@@ -1,5 +1,80 @@
 # Changelog
 
+## 1.2.2
+
+The first public release of everything listed under 1.2.1 and 1.2.0 below; both were test builds.
+
+- The API help file (`Runeskald.xml`) carries no internal notes.
+
+## 1.2.1
+
+Test build, never published. Changed since the 1.2.0 test build, all in the Runeskald Preloader:
+
+- When a mod's patch keeps failing and several mods carry the same patch code, the Preloader names them all and switches
+  nothing off, because the error does not say whose copy failed.
+- Values of settings named like a password, token, secret or webhook are never written to `runeskald.log`.
+- One mod file that cannot be read to its end no longer stops the check of the others; the Preloader names that file.
+- A respawn that takes a while to load is no longer taken for leaving and entering the world.
+
+## 1.2.0
+
+For players: the **Runeskald Preloader** is now part of Runeskald. It comes in this package and has Runeskald's version.
+It is a small window that opens with the game and shows how your mods are doing: one line per mod (OK, ERRORS, FAILED,
+DOUBLE), odd values in settings files, a check of each mod file against your game version, and the game's stage. New in
+this release:
+
+- Pages in the same window (keys `1` to `6` or `Tab`): **Live** (what mods do while you play: objects built, removed or
+  changing owner, mod items in your inventory, values on your character, patches added during play, new clashes, and the
+  mods' own log lines; `F` filters it), **Mods** (one row per mod: start time, patches, settings, commands, warnings,
+  errors, content), **Clashes** (game methods several mods change and the order their patches run in), **Logs** (BepInEx
+  and game warnings and errors, grouped with counts) and **Details** (all of activity.txt). The status screen stays as it was.
+- The window closes by itself 2 minutes after the game closes; press any key to keep it open.
+- A separate older copy of the Preloader in `BepInEx/patchers` and `BepInEx/plugins` is no longer needed: remove it. If it
+  is still there, only one copy works.
+- Settings: `BepInEx/config/r4v9n1.runeskaldpreloader.cfg` (`[Window] ShowWindow = false` hides the window). The
+  dedicated server gets no window.
+
+For players with **Jotunn** mods: Runeskald and Jotunn now work side by side. Jotunn still checks the mods built on
+it; Runeskald lists them in its join check and in `runeskald report` (with the rule each one asks Jotunn to enforce)
+and never refuses a join because of them. When Runeskald refuses a join, its own list with the **Copy list** button is
+shown first and Jotunn's window follows when you press OK, so neither list is lost. Runeskald's join check runs before
+Jotunn's. Runeskald does not reference or change Jotunn.
+
+For mod makers (nothing changes for mods that do not use these):
+
+- `ModCompat.ServerHas(guid)` also knows mods built on Jotunn: from the server's Runeskald hello, and on a server whose
+  Runeskald does not name them (or that has no Runeskald) from Jotunn's own list of the server's mods.
+- `ModelCheck.Check(prefab)` and `ModelCheck.CheckBundle(bundle)` (module `Runeskald.Assets`) list what is wrong with your own
+  models before you register them, one line each: a material that will draw pink because its shader is in another
+  asset bundle that is not loaded, or because the shader cannot run on the player's graphics card or graphics API, and
+  a build piece or item without a `ZNetView` (not saved, not seen by other players). A Jotunn placeholder shader
+  (`JVLmock_...`) is named as a note. It only reads, changes nothing and logs nothing; an empty list means no problem found.
+  `CheckBundle(bundle)` loads every prefab of the bundle, so use it while developing or behind a setting.
+- `ModServices` (new module `Runeskald.Services`): one mod offers a typed API under "<its plugin GUID>/<name>" with a
+  version, and other mods use it without referencing its DLL: `TryGet`, or `WhenAvailable`, which runs once as soon as
+  the provider is there, in either load order. One provider per id; a version minimum and a type check; a mismatch
+  (also the same interface name from two DLLs) is refused with a line, never cast; `WhyMissing` says "not installed",
+  "installed but does not provide it", "older than you need" or "type mismatch". The support report gets a "Mod
+  services" section once a mod uses it. Nothing is sent over the network.
+- `ItemValues.For(modId, item)` (module `Runeskald.Data`): per-mod values on one item, such as an enchant level or a
+  socketed gem, under keys "<mod id>/<key>" in the game's own item data. The game copies, saves and sends them with the
+  item, through chests, the ground, relogs and other players, so Runeskald adds no patch. Limits: a key of 64 bytes, a
+  value of 1 KiB, 2 KiB per mod per item. For items that do not stack: the game merges stacks without looking at these
+  values, so `ItemValues.IsStackable(item)` tells you, and a write on a stackable item logs one warning per mod.
+- The API reference says, under every type, where it runs (server, zone owner, the player's own game, any), which
+  machines need Runeskald, and whether players without Runeskald stay safe. The facts are in `docs/runs-where.json`, each
+  with its source line, and packaging refuses a release where a public type has none.
+- New page `docs/SERVER-ONLY.md`: what a mod that runs only on the server can and cannot change for players without it,
+  which requirement to declare, how to see which players lack your mod, and what is known (and not tested) about crossplay.
+- The example mod checks its item before registering it.
+- README: the module table listed Compat, Sync and Shared twice; each is one complete row now.
+- Net: on a client, `Session.Started` comes before the connection to the server, so `SendToServer` there was dropped
+  and `RequestFromServer` failed without a word. Each channel now logs it once, naming `ModCompat.ServerModsKnown` as
+  the point to start talking to the server (found by the new multiplayer tests on a Linux server).
+- Admin: on a server whose `adminlist.txt` holds the bare Steam number (the older form), the server treated the player as
+  admin but `Session.LocalIsAdmin` on the player's game did not, so admin-only commands were refused before they were
+  sent and admin features stayed hidden. The client now reads the list the way the server does.
+
 ## 1.1.4
 
 Documentation update: no behaviour changes, the code is the same as 1.1.3.

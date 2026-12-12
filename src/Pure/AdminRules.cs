@@ -23,6 +23,19 @@ namespace Runeskald.Pure
     /// <summary>Which admin features a session has, and what the panel hotkey does.</summary>
     internal static class AdminRules
     {
+        /// <summary>
+        /// Whether the admin list the server sent holds this player, read the way the server reads its adminlist.txt
+        /// (ZNet.ListContainsId): the full id ("Steam_7656...") or, for Steam, the bare number. The game's own client check
+        /// (ZNet.LocalPlayerIsAdminOrHost) knows only the full id, so on a server whose list holds bare numbers the server
+        /// treats the player as admin while the client did not.
+        /// </summary>
+        public static bool AdminListHas(IList<string> list, string platform, string userId, string fullId)
+        {
+            if (list == null || string.IsNullOrEmpty(userId)) return false;
+            if (!string.IsNullOrEmpty(fullId) && list.Contains(fullId)) return true;
+            return platform == "Steam" && list.Contains(userId);
+        }
+
         /// <summary>The first Runeskald version whose server answers admin queries and edit results.</summary>
         public static readonly SemVer FirstServerVersionWithAdmin = new SemVer(1, 1, 0);
 

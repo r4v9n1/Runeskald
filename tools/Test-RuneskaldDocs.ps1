@@ -1,8 +1,10 @@
 # Tests for tools\RuneskaldDocs.ps1. Windows PowerShell 5.1:
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Test-RuneskaldDocs.ps1 [-ApiPath <api-public.txt> -XmlPath <Runeskald.xml>]
 # With -ApiPath and -XmlPath the real files are also read: every XML summary of a public type or member must reach the page,
-# and every Runeskald Type.Member named in the README's C# examples must exist in the API.
-param([string]$ApiPath, [string]$XmlPath, [string]$ReadmePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'README.md'))
+# and every Runeskald Type.Member named in the README's C# examples must exist in the API, and docs\runs-where.json must
+# have an entry for every public type and none for a type that is gone.
+param([string]$ApiPath, [string]$XmlPath, [string]$ReadmePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'README.md'),
+      [string]$RunsWherePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\runs-where.json'))
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuneskaldDocs.ps1')
 $failed = 0; $passed = 0
@@ -74,6 +76,30 @@ Check 'same input gives the same page' ($md -ceq (& { $t2 = Join-Path ([IO.Path]
 $threw = $false; try { [void](ConvertTo-RuneskaldApiReference @('nonsense line') (Join-Path $PSScriptRoot 'RuneskaldDocs.ps1')) } catch { $threw = $true }
 Check 'unreadable API line is refused' $threw
 
+# Runs-where manifest: one quoted line under each type, nested types use their outer type, Namespace.* covers
+# a namespace, and missing or stale entries are listed.
+$rwJson = '{"types":{"Runeskald.Net.Box":{"runs":"the server","needs":"the server only","vanillaSafe":true,"why":"Nothing is sent.","source":"src/Box.cs:1"},"Runeskald.Pure.*":{"runs":"any","needs":"the calling machine only","vanillaSafe":false,"why":"test entry","source":"src/Pure"}}}'
+$rwTmp = Join-Path ([IO.Path]::GetTempPath()) ('runeskald-rw-test-' + [Guid]::NewGuid().ToString('N') + '.json')
+[IO.File]::WriteAllText($rwTmp, $rwJson)
+try { $rw = Read-RuneskaldRunsWhere $rwTmp } finally { Remove-Item -LiteralPath $rwTmp -Force }
+$t3 = Join-Path ([IO.Path]::GetTempPath()) ('runeskald-docs-test-' + [Guid]::NewGuid().ToString('N') + '.xml')
+[IO.File]::WriteAllText($t3, $xml)
+try { $mdRw = ConvertTo-RuneskaldApiReference $api $t3 $rw } finally { Remove-Item -LiteralPath $t3 -Force }
+$rwLines = @($mdRw -split "`n")
+$boxLine = '> Runs on: the server. Needs Runeskald on: the server only. Vanilla-safe: yes, Nothing is sent.'
+Check 'runs-where line under a type, after its summary' (($rwLines | Where-Object { $_ -ceq $boxLine }).Count -eq 2 -and $mdRw.IndexOf($boxLine) -gt $mdRw.IndexOf('A box. See'))
+Check 'nested type uses its outer type entry, Namespace.* covers a namespace' (($rwLines | Where-Object { $_ -ceq '> Runs on: any. Needs Runeskald on: the calling machine only. Vanilla-safe: no, test entry.' }).Count -eq 1)
+Check 'no manifest, no runs-where lines' (-not ($md -match '(?m)^> Runs on:'))
+$rwCheck = Test-RuneskaldRunsWhere $api $rw
+Check 'complete manifest: nothing missing, nothing stale' ($rwCheck.Missing.Count -eq 0 -and $rwCheck.Stale.Count -eq 0)
+$rw2 = @{}; foreach ($k in $rw.Keys) { $rw2[$k] = $rw[$k] }; $rw2.Remove('Runeskald.Net.Box'); $rw2['Runeskald.Net.Gone'] = $rw['Runeskald.Net.Box']
+$rwCheck2 = Test-RuneskaldRunsWhere $api $rw2
+Check 'missing type and its nested type listed, stale entry listed' ((($rwCheck2.Missing -join ',') -ceq 'Runeskald.Net.Box,Runeskald.Net.Box/Part') -and (($rwCheck2.Stale -join ',') -ceq 'Runeskald.Net.Gone'))
+$bad = Join-Path ([IO.Path]::GetTempPath()) ('runeskald-rw-test-' + [Guid]::NewGuid().ToString('N') + '.json')
+[IO.File]::WriteAllText($bad, '{"types":{"Runeskald.Net.Box":{"runs":"x","needs":"y","vanillaSafe":"yes","why":"z","source":"s"}}}')
+$threw = $false; try { [void](Read-RuneskaldRunsWhere $bad) } catch { $threw = $_.Exception.Message -match 'vanillaSafe' } finally { Remove-Item -LiteralPath $bad -Force }
+Check 'entry without a true/false vanillaSafe is refused' $threw
+
 if ($ApiPath -and $XmlPath) {
     $realApi = [IO.File]::ReadAllLines($ApiPath)
     $page = ConvertTo-RuneskaldApiReference $realApi $XmlPath
@@ -100,6 +126,20 @@ if ($ApiPath -and $XmlPath) {
     $lost | Select-Object -First 10 | ForEach-Object { Write-Host "     missing: $_" }
     $typeCount = @($realApi | Where-Object { $_ -match '^\W?type ' }).Count
     Check "real files: all $typeCount public types have a heading" (([regex]::Matches($page, '(?m)^### ')).Count -eq $typeCount)
+    if (Test-Path -LiteralPath $RunsWherePath) {
+        $realRw = Read-RuneskaldRunsWhere $RunsWherePath
+        $realCheck = Test-RuneskaldRunsWhere $realApi $realRw
+        Check "runs-where: every one of $typeCount public types has an entry" ($realCheck.Missing.Count -eq 0)
+        $realCheck.Missing | ForEach-Object { Write-Host "     no entry: $_" }
+        Check "runs-where: no entry names a type that is gone" ($realCheck.Stale.Count -eq 0)
+        $realCheck.Stale | ForEach-Object { Write-Host "     stale entry: $_" }
+        $pageRw = ConvertTo-RuneskaldApiReference $realApi $XmlPath $realRw
+        Check "runs-where: one line under each of the $typeCount types" (([regex]::Matches($pageRw, '(?m)^> Runs on: ')).Count -eq $typeCount)
+        foreach ($name in 'Runeskald.Worldgen.Spawns', 'Runeskald.Worldgen.Vegetation', 'Runeskald.Content.Items', 'Runeskald.Content.Recipes', 'Runeskald.Content.Pieces', 'Runeskald.Content.StatusEffects') {
+            Check "runs-where: $name is marked not vanilla-safe" ($realRw.ContainsKey($name) -and -not $realRw[$name].vanillaSafe)
+        }
+    }
+    else { Check "runs-where: $RunsWherePath exists" $false }
 
     # README examples: Type.Member where Type is a Runeskald type must name a public member (or enum value) of it
     $shortTypes = @{}

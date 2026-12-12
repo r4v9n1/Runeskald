@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>RuneskaldPreloader.Tests</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Game-free code plus the BepInEx ConfigFile adapter; no Unity or game file is loaded. -->
+    <Compile Include="..\src\Shared\*.cs" />
+    <Compile Include="..\src\Guard\CfgBinding.cs;..\src\Guard\PatchWalk.cs;..\src\Guard\ConfigWalk.cs" />
+    <Compile Include="..\src\Console\Scanner.cs;..\src\Console\ScreenModel.cs;..\src\Console\Report.cs;..\src\Console\LogFollower.cs;..\src\Console\Pages.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
+    <!-- Real HarmonyX, to prove what the patch walk reads and that a patch applied twice runs twice. -->
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(BepInExCoreDir)\MonoMod.RuntimeDetour.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MonoMod.Utils"><HintPath>$(BepInExCoreDir)\MonoMod.Utils.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>

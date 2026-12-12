@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BepInEx/patchers part: runs before any mod loads. References no game or Unity file. -->
+  <PropertyGroup>
+    <AssemblyName>RuneskaldPreloader.Patcher</AssemblyName>
+    <RootNamespace>RuneskaldPreloader.Patcher</RootNamespace>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <DebugType>portable</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+    <PathMap>$(MSBuildProjectDirectory)=/_/,$(BaseIntermediateOutputPath)=/_/obj/</PathMap>
+    <Deterministic>true</Deterministic>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\Patcher\*.cs" />
+    <Compile Include="src\Shared\RsLog.cs;src\Shared\CfgText.cs;src\Shared\Shared.cs;src\Shared\GameLines.cs;src\Shared\LoadTimes.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="RequireReferenceFolders" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(BepInExCoreDir)' == '' Or !Exists('$(BepInExCoreDir)\BepInEx.dll')" Text="Set BepInExCoreDir to the BepInEx\core folder (build.ps1 -BepInExDir)." />
+  </Target>
+</Project>

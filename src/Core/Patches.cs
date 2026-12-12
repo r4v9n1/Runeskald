@@ -17,6 +17,16 @@ namespace Runeskald.Core
         public PatchKind Kind;
         public MethodInfo Patch;
         public int Priority = HarmonyLib.Priority.Normal;
+        /// <summary>Harmony ids whose patches on the same method this patch runs before (null: none).</summary>
+        public string[] Before;
+        /// <summary>Harmony ids whose patches on the same method this patch runs after (null: none).</summary>
+        public string[] After;
+
+        /// <summary>Orders this patch before another mod's patches on the same method, whatever their priority.</summary>
+        internal PatchSpec RunsBefore(params string[] ids) { Before = ids; return this; }
+
+        /// <summary>Orders this patch after another mod's patches on the same method, whatever their priority.</summary>
+        internal PatchSpec RunsAfter(params string[] ids) { After = ids; return this; }
 
         internal static PatchSpec Of(Type target, string method, Type[] args, PatchKind kind, Type patchClass, string patchMethod, int priority = HarmonyLib.Priority.Normal)
         {
@@ -83,6 +93,8 @@ namespace Runeskald.Core
                 foreach (var kv in resolved)
                 {
                     var hm = new HarmonyMethod(kv.Value.Patch) { priority = kv.Value.Priority };
+                    if (kv.Value.Before != null) hm.before = kv.Value.Before;
+                    if (kv.Value.After != null) hm.after = kv.Value.After;
                     switch (kv.Value.Kind)
                     {
                         case PatchKind.Prefix: state.Harmony.Patch(kv.Key, prefix: hm); break;

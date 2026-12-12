@@ -155,8 +155,14 @@ namespace Runeskald.Compat
             var members = new List<MemberInfoCheck> { MemberInfoCheck.Field(typeof(ZNet), "m_connectionStatus", out _connectionStatus) };
             var specs = new List<PatchSpec>
             {
-                PatchSpec.Of(typeof(ZNet), "RPC_PeerInfo", new[] { typeof(ZRpc), typeof(ZPackage) }, PatchKind.Prefix, typeof(ModCompat), nameof(PeerInfoPrefix), HarmonyLib.Priority.First),
+                // Runeskald's join check runs first, also when Jotunn is installed (both use the first priority).
+                PatchSpec.Of(typeof(ZNet), "RPC_PeerInfo", new[] { typeof(ZRpc), typeof(ZPackage) }, PatchKind.Prefix, typeof(ModCompat), nameof(PeerInfoPrefix), HarmonyLib.Priority.First)
+                    .RunsBefore(JotunnInterop.Guid),
                 PatchSpec.Of(typeof(FejdStartup), "ShowConnectError", new[] { typeof(ZNet.ConnectionStatus) }, PatchKind.Postfix, typeof(ModCompat), nameof(ShowConnectErrorPostfix)),
+                // After Jotunn's own postfix, which hides the game's panel for its window: Runeskald's list comes first.
+                PatchSpec.Of(typeof(FejdStartup), "ShowConnectError", new[] { typeof(ZNet.ConnectionStatus) }, PatchKind.Postfix, typeof(ModCompat), nameof(ShowConnectErrorAfterJotunn), HarmonyLib.Priority.Last)
+                    .RunsAfter(JotunnInterop.Guid),
+                PatchSpec.Of(typeof(FejdStartup), "OnConnectionFailedOk", null, PatchKind.Postfix, typeof(ModCompat), nameof(ConnectionFailedOkPostfix)),
                 PatchSpec.Of(typeof(ZNet), "OnDestroy", null, PatchKind.Postfix, typeof(ModCompat), nameof(ResetSession)),
             };
             Patches.Apply("Compat", specs, members);
@@ -175,7 +181,10 @@ namespace Runeskald.Compat
             catch (Exception e) { Log.Error("Config [Join] ContentMismatch could not be read; Warn is used: " + e.Message); }
         }
 
-        /// <summary>The mods this game announces (every loaded plugin with [RuneskaldMod], plus Runeskald itself).</summary>
+        /// <summary>
+        /// The mods this game announces: every loaded plugin with [RuneskaldMod], Runeskald itself, and, when Jotunn is installed,
+        /// Jotunn and the mods built on it as NotChecked entries (Jotunn checks those; Runeskald never refuses a join for them).
+        /// </summary>
         public static IList<ModInfo> LocalMods
         {
             get
@@ -196,6 +205,12 @@ namespace Runeskald.Compat
                     list.Add(new ModInfo(info.Metadata.GUID, info.Metadata.Name, new SemVer(info.Metadata.Version.Major, info.Metadata.Version.Minor, Math.Max(0, info.Metadata.Version.Build)),
                         attr.Requirement, attr.VersionRule, minOther) { PackageId = PackageIdLookup.For(info, attr) });
                 }
+                // Jotunn and the mods built on it, as unchecked entries: visible to ServerHas/ClientHas and the reports,
+                // never a reason to refuse a join (Jotunn enforces its own rules).
+                var listed = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var m in list) listed.Add(m.Guid);
+                try { list.AddRange(JotunnInterop.HelloEntries(listed)); }
+                catch (Exception e) { Log.WarnOnce("jotunn-hello", "Listing Jotunn mods for the join check failed: " + e.Message); }
                 // Runeskald's own features, announced as unchecked entries: older Runeskald ignores them.
                 list.AddRange(Capabilities);
                 // Built after all plugins loaded (first connection), so late Awake order never hides a mod.
@@ -234,13 +249,24 @@ namespace Runeskald.Compat
             return Find(ClientMods(client), guid) != null;
         }
 
-        /// <summary>Whether the server has a mod. On a host or single player game, the local game is the server.</summary>
+        /// <summary>
+        /// Whether the server has a mod. On a host or single player game, the local game is the server. When Jotunn is installed
+        /// and the server's Runeskald hello does not name the mod (an older Runeskald, or none), Jotunn's own list of the
+        /// server's mods answers too, so mods built on Jotunn are found on any server that runs Jotunn.
+        /// </summary>
         public static ServerModState ServerHas(string guid)
         {
             if (ZNet.instance != null && ZNet.instance.IsServer())
                 return Find(LocalMods, guid) != null ? ServerModState.Present : ServerModState.Absent;
-            if (!_serverKnown) return ServerModState.Unknown;
-            return _serverHello != null && Find(_serverHello.Mods, guid) != null ? ServerModState.Present : ServerModState.Absent;
+            bool inHello = _serverKnown && _serverHello != null && Find(_serverHello.Mods, guid) != null;
+            // A server without Runeskald 1.2.0 does not name its Jotunn mods: Jotunn's own list answers for them.
+            bool? jotunnSays = inHello ? null : JotunnInterop.IsModuleOnServer(guid);
+            switch (JotunnRules.ServerAnswer(_serverKnown, inHello, jotunnSays))
+            {
+                case JotunnRules.Present: return ServerModState.Present;
+                case JotunnRules.Absent: return ServerModState.Absent;
+                default: return ServerModState.Unknown;
+            }
         }
 
         /// <summary>The server's version of a mod, when known and present.</summary>
@@ -630,6 +656,7 @@ namespace Runeskald.Compat
             if (problems.Count == 0)
             {
                 CompareServerContent();
+                LogJotunnDifferences(serverMods);
                 SafeEvents.Invoke(ServerModsKnown, "ModCompat.ServerModsKnown");
                 return true;
             }
@@ -713,6 +740,31 @@ namespace Runeskald.Compat
             if (string.IsNullOrEmpty(extra)) return;
             __instance.m_connectionFailedError.text = __instance.m_connectionFailedError.text + "\n\n" + extra;
             _rejectText = null;
+        }
+
+        /// <summary>Client: names each local Jotunn mod the server lacks or has in another version (Jotunn decides on them).</summary>
+        private static void LogJotunnDifferences(IList<ModInfo> serverMods)
+        {
+            try
+            {
+                if (!JotunnInterop.Loaded) return;
+                foreach (var line in JotunnRules.ServerDifferences(JotunnInterop.Mods(), serverMods)) Log.Info(line);
+            }
+            catch (Exception e) { Log.WarnOnce("jotunn-diff", "Comparing Jotunn mods with the server failed: " + e.Message); }
+        }
+
+        /// <summary>Runs after Jotunn's connect-error postfix: a join Runeskald refused shows Runeskald's list first.</summary>
+        private static void ShowConnectErrorAfterJotunn(FejdStartup __instance)
+        {
+            if (ZNet.GetConnectionStatus() != ZNet.ConnectionStatus.ErrorVersion || _lastRefusalText == null) return;
+            try { JotunnInterop.PutRuneskaldReportFirst(__instance); }
+            catch (Exception e) { Log.WarnOnce("jotunn-screen", "Showing Runeskald's join report before Jotunn's window failed: " + e.Message); }
+        }
+
+        private static void ConnectionFailedOkPostfix()
+        {
+            try { JotunnInterop.ShowHeldWindow(); }
+            catch (Exception e) { Log.WarnOnce("jotunn-screen-ok", "Showing Jotunn's window after OK failed: " + e.Message); }
         }
 
         internal static void OnSessionStarted()

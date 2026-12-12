@@ -218,12 +218,25 @@ namespace Runeskald.Core
             var others = ModCompat.OtherPlugins();
             d.Line("Other plugins", others.Count);
             foreach (var m in others) d.Line("  " + m);
+            JotunnPart(d);
             if (Session.IsClient && ModCompat.IsServerModsKnown)
             {
                 var problems = Compatibility.Evaluate(ModCompat.ServerMods, ModCompat.LocalMods);
                 d.Line("Differences with the server", problems.Count);
                 foreach (var p in problems) d.Line("  " + p.Message);
             }
+        }
+
+        /// <summary>Jotunn and the mods built on it, with the rule each asks Jotunn to enforce and, on a client, the server's answer.</summary>
+        private static void JotunnPart(ReportDocument d)
+        {
+            if (!JotunnInterop.Loaded) { d.Line("Jotunn", "not installed"); return; }
+            d.Line("Jotunn", JotunnInterop.Version.ToString() + " (its mods are announced unchecked; Jotunn enforces their rules)");
+            var mods = JotunnInterop.Mods();
+            d.Line("Mods built on Jotunn", mods.Count);
+            bool client = Session.IsClient && ModCompat.IsServerModsKnown;
+            foreach (var m in mods)
+                d.Line("  " + JotunnRules.ReportLine(m) + (client ? ", server: " + ModCompat.ServerHas(m.Guid) : ""));
         }
 
         private static void NetPart(ReportDocument d)

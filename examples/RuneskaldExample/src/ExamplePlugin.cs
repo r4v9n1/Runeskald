@@ -3,6 +3,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using Runeskald;
 using Runeskald.Admin;
+using Runeskald.Assets;
 using Runeskald.Commands;
 using Runeskald.Compat;
 using Runeskald.Content;
@@ -215,6 +216,9 @@ namespace RuneskaldExample
             GameObject mead = Prefabs.Clone("MeadTasty", "ExampleMead");
             if (mead == null) return;
             mead.GetComponent<ItemDrop>().m_itemData.m_shared.m_name = "$example_mead";
+            // Assets: check a model before registering it (pink materials, a missing ZNetView). With your own bundle:
+            // foreach (string p in ModelCheck.CheckBundle(ModAssets.LoadBundle("mymodels"))) Logger.LogWarning(p);
+            foreach (string problem in ModelCheck.Check(mead)) Logger.LogWarning(problem);
             Items.Add(mead, new RecipeDef
             {
                 CraftingStation = "piece_cauldron",

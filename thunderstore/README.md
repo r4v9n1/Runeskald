@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.1.4**
+Current release: **1.2.2**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -9,6 +9,25 @@ from their Runeskald versions on, and no longer use Jotunn.
 It works the same on **single player**, on a **host** (a player who opens their world to others), on a **client** and
 on a **dedicated server**. Install it everywhere a mod that needs it is installed: on the server too when that mod is
 on the server.
+
+## Runeskald Preloader (included)
+
+A small window opens with the game and shows how your mods are doing, without the wall of text in the BepInEx console:
+one line per mod (**OK**, **ERRORS**, **FAILED** with the reason, **DOUBLE**), odd values in settings files, a check of
+each mod file against your game version, and the game's stage. Keys `1` to `6` switch pages: **Live** (what mods do
+while you play), **Mods** (a table of every mod), **Clashes** (where mods change the same game code), **Logs** (warnings
+and errors grouped) and **Details**. `R` saves a report to share when you ask for help (your user folder name removed).
+It changes no game code, runs at low priority as its own program, and closes 2 minutes after the game.
+Turn the window off with `[Window] ShowWindow = false` in `BepInEx/config/r4v9n1.runeskaldpreloader.cfg`.
+Windows only; the dedicated server gets no window.
+
+## Works with Jotunn mods
+
+Runeskald and Jotunn can be installed together. Jotunn still checks the mods built on it; Runeskald does not reference
+or change Jotunn. Runeskald lists Jotunn and its mods in its join check and in `runeskald report`, never refuses a join
+because of them, and lets mods ask whether the server has a Jotunn mod. Runeskald's join check runs first, and when
+Runeskald refuses a join, its own list with the **Copy list** button is shown first and Jotunn's window follows when
+you press OK.
 
 ## What it gives mods
 
@@ -21,6 +40,9 @@ on the server.
 - **Clear join refusals**: a refused player gets a "Copy list" button with every mod to install, update or remove and its Hexium/Thunderstore links (Hexium first); servers can also compare mod content (warn by default).
 - **Admin panel**: admins see the server's players, mods and synced settings in game and change settings with a confirmed answer; `runeskald report` writes one support file.
 - **Synced state**: key/value data the server owns, copied to every player and kept in the world save.
+- **Values on items**: a mod keeps its own values on one item (an enchant, a gem) in the game's own item data; they travel with the item.
+- **Services between mods**: one mod offers a typed API, others use it without a hard reference, in any load order, with version and type checks.
+- **Model check for mod makers**: lists materials in a mod's own models that will draw pink and build pieces or items that are not networked, before they are registered; it only reads.
 - **Commands, map pins, per-character and per-world save data, creature spawns and vegetation.**
 
 ## How it stays safe
@@ -34,14 +56,14 @@ on the server.
 
 ## For mod makers
 
-Depend on it with `[BepInDependency("r4v9n1.runeskald", "0.2.4")]` and reference `Runeskald.dll` with
+Depend on it with `[BepInDependency("r4v9n1.runeskald", "1.0.1")]` (the lowest Runeskald version your mod needs; `"1.2.2"` if you use something new in 1.2.2) and reference `Runeskald.dll` with
 `<Private>false</Private>`. The plugin GUID `r4v9n1.runeskald` never changes. `Runeskald.xml` next to the DLL gives your
 editor the API help, and `Runeskald.pdb` gives line numbers in error traces when `debug_enabled = true` in `doorstop_config.ini`.
 
 Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.1.4" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.2.2" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own

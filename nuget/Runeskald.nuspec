@@ -12,7 +12,7 @@
     <repository type="git" url="https://github.com/r4v9n1/Runeskald.git" />
     <icon>icon.png</icon>
     <readme>README.md</readme>
-    <description>Shared library for Valheim BepInEx mods: safe networking, server config sync, version checks, items, UI, hotkeys, commands, map pins, save data and spawns. Compile-time reference only: players install Runeskald from Thunderstore or Hexium.</description>
+    <description>Shared library for Valheim BepInEx mods: safe networking, server config sync, version checks, items, UI, hotkeys, commands, map pins, save data and spawns. Compile-time reference only: players install Runeskald from Hexium/Thunderstore.</description>
     <releaseNotes>https://github.com/r4v9n1/Runeskald/blob/main/CHANGELOG.md</releaseNotes>
     <tags>valheim bepinex modding library harmony hexium thunderstore</tags>
     <dependencies>

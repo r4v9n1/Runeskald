@@ -47,12 +47,13 @@ namespace Runeskald.Net
         /// <summary>
         /// Sends to the server. On a client it goes over the connection; on single player, a host or a dedicated server it is
         /// handled by this process on the next frame, with <see cref="RuneNet.LocalPeer"/> as the sender. Does nothing when
-        /// a client is not connected.
+        /// a client is not connected. On a client, <see cref="Session.Started"/> comes before the connection exists: send
+        /// from <see cref="Runeskald.Compat.ModCompat.ServerModsKnown"/> on (a dropped send is logged once per channel).
         /// </summary>
         public void SendToServer(ZPackage message, bool immediate = false)
         {
             var server = RuneNet.ServerPeer;
-            if (server == null) return;
+            if (server == null) { WarnNoServer(); return; }
             CheckSize(message);
             RuneNet.Send(server, Hash, 0, FrameFlags.None, Bytes(message), immediate, toServer: true);
         }
@@ -94,10 +95,23 @@ namespace Runeskald.Net
             RuneNet.Send(to, Hash, corr, FrameFlags.Request, Bytes(request), false, toServer: to.IsLocal);
         }
 
-        /// <summary>Sends a request to the server (over the connection, or to this process on single player and a host).</summary>
+        /// <summary>
+        /// Sends a request to the server (over the connection, or to this process on single player and a host). On a client
+        /// before the connection exists (<see cref="Session.Started"/> comes first) onFail runs at once: ask from
+        /// <see cref="Runeskald.Compat.ModCompat.ServerModsKnown"/> on (a refused request is logged once per channel).
+        /// </summary>
         public void RequestFromServer(ZPackage request, Action<NetPeer, ZPackage> onReply, Action onFail = null, float timeoutSeconds = 15f)
         {
-            Request(RuneNet.ServerPeer, request, onReply, onFail, timeoutSeconds);
+            var server = RuneNet.ServerPeer;
+            if (server == null) WarnNoServer();
+            Request(server, request, onReply, onFail, timeoutSeconds);
+        }
+
+        // A mod that talks to the server at Session.Started on a client lost the message without a word.
+        private void WarnNoServer()
+        {
+            if (!Session.IsClient) return;
+            Log.WarnOnce("net-noserver:" + Name, "Channel " + Name + ": a message to the server was dropped because this client has no connection to the server (not yet, or not any more). On a client, Session.Started comes before the connection: send from ModCompat.ServerModsKnown on. Logged once per channel.");
         }
 
         /// <param name="from">The sender.</param>

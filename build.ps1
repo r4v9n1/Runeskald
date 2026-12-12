@@ -73,6 +73,18 @@ Require-File $XmlPath "Fresh Runeskald API documentation"
 Require-File $PdbPath "Fresh Runeskald debug symbols"
 if ((Get-Item -LiteralPath $DllPath).Length -le 0) { throw "Runeskald build output is empty." }
 
+# ---- Runeskald Preloader (part of Runeskald since 1.2.0) ----
+# One version for both: the preloader's Names.Version must equal the package version in thunderstore\manifest.json.
+$PreloaderRoot = Join-Path $WorkspaceRoot "preloader"
+$PackageVersion = [string](Get-Content -LiteralPath (Join-Path $WorkspaceRoot "thunderstore\manifest.json") -Raw | ConvertFrom-Json).version_number
+$sharedText = Get-Content -LiteralPath (Join-Path $PreloaderRoot "src\Shared\Shared.cs") -Raw
+$preloaderVersion = [regex]::Match($sharedText, 'public const string Version = "([^"]+)"').Groups[1].Value
+if ($preloaderVersion -ne $PackageVersion) { throw "Runeskald Preloader version '$preloaderVersion' (preloader\src\Shared\Shared.cs) must equal the Runeskald version '$PackageVersion'." }
+$preloaderArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PreloaderRoot "build.ps1"), "-Configuration", $Configuration, "-ManagedDir", $ManagedDir, "-BepInExDir", $BepInExDir, "-OutDir", (Join-Path $LocalRoot "preloader"))
+if ($SkipTests) { $preloaderArgs += "-SkipTests" }
+& (Get-Process -Id $PID).Path @preloaderArgs
+if ($LASTEXITCODE -ne 0) { throw "Runeskald Preloader build failed with exit code $LASTEXITCODE." }
+
 Write-Host "[PASS] Runeskald build succeeded." -ForegroundColor Green
 Write-Host ("DLL: " + $DllPath)
 Get-FileHash -Algorithm SHA256 -LiteralPath $DllPath | ForEach-Object { Write-Host ("SHA256: " + $_.Hash) }

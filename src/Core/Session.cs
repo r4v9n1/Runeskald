@@ -52,7 +52,14 @@ namespace Runeskald
                 if (IsServer) return true;
                 var znet = ZNet.instance;
                 if (znet == null) return false;
-                try { return znet.LocalPlayerIsAdminOrHost(); } catch (Exception) { return false; }
+                try
+                {
+                    if (znet.LocalPlayerIsAdminOrHost()) return true;
+                    // The server also accepts a bare Steam number in adminlist.txt; the game's client check does not.
+                    var id = UserInfo.GetLocalUser().UserId;
+                    return id.IsValid && AdminRules.AdminListHas(znet.GetAdminList(), id.m_platform.ToString(), id.m_userID, id.ToString());
+                }
+                catch (Exception) { return false; }
             }
         }
 

@@ -1,0 +1,565 @@
+{
+  "about": "Where each public Runeskald type runs, which machines need Runeskald, and whether players without Runeskald stay safe. Reviewed by hand; tools/RuneskaldDocs.ps1 puts one line under each type in docs/API.md and package.ps1 refuses a public type without an entry or an entry without a type. Keys: the type name as API.md heads it; 'Namespace.*' covers a namespace.",
+  "types": {
+    "Runeskald.RuneskaldPlugin": {
+      "runs": "every peer (each machine loads its own copy)",
+      "needs": "each machine that uses a Runeskald feature",
+      "vanillaSafe": true,
+      "why": "Runeskald announces itself as version-check only, so it refuses nobody; only a mod's own requirement can",
+      "source": "src/Compat/ModCompat.cs:184"
+    },
+    "Runeskald.Session": {
+      "runs": "any (reads this machine's own session kind)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Local state read when the game starts its network; nothing is sent",
+      "source": "src/Core/Session.cs:145"
+    },
+    "Runeskald.Admin.AdminQueries": {
+      "runs": "an admin's client asks, the server answers",
+      "needs": "the server and the asking admin's client",
+      "vanillaSafe": true,
+      "why": "Only an admin's Runeskald client asks over an admin-only channel; other players are never involved",
+      "source": "src/Admin/AdminService.cs:32"
+    },
+    "Runeskald.Assets.ModAssets": {
+      "runs": "any (local files and bundles)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Loads bundles and textures into this game only; nothing is networked",
+      "source": "src/Assets/Assets.cs:33"
+    },
+    "Runeskald.Assets.ModelCheck": {
+      "runs": "any (a read-only check while making a mod)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Reads materials and components and changes nothing",
+      "source": "src/Assets/ModelCheck.cs:19"
+    },
+    "Runeskald.Commands.CommandContext": {
+      "runs": "the machine that runs the command",
+      "needs": "as ModCommands",
+      "vanillaSafe": true,
+      "why": "Arguments of ModCommands; Sender is the connection the server saw, never a value the client wrote",
+      "source": "src/Commands/Commands.cs:38"
+    },
+    "Runeskald.Commands.CommandDef": {
+      "runs": "the registering machine; the body runs where Target says",
+      "needs": "as ModCommands",
+      "vanillaSafe": true,
+      "why": "Options of ModCommands: a command exists only where its mod is installed",
+      "source": "src/Commands/Commands.cs:22"
+    },
+    "Runeskald.Commands.CommandTarget": {
+      "runs": "Local: the player's own game; Server: the server",
+      "needs": "as ModCommands",
+      "vanillaSafe": true,
+      "why": "Options of ModCommands: Server sends the command over RuneNet and needs Runeskald on the server",
+      "source": "src/Commands/Commands.cs:10"
+    },
+    "Runeskald.Commands.ModCommands": {
+      "runs": "Local commands: the player's game; Server commands: the server",
+      "needs": "Local: the calling machine; Server: the server and the sending client",
+      "vanillaSafe": true,
+      "why": "A player without the mod simply has no such command; server commands are checked against the sender's connection",
+      "source": "src/Commands/Commands.cs:224"
+    },
+    "Runeskald.Compat.ModCompat": {
+      "runs": "every peer; the server decides the join",
+      "needs": "both ends for a version check; the server alone for its mods' requirements",
+      "vanillaSafe": true,
+      "why": "A client without Runeskald sends no hello and is refused only when a server mod requires it (EveryoneMustHave, ClientMustHave)",
+      "source": "src/Compat/ModCompat.cs:484"
+    },
+    "Runeskald.Compat.RuneskaldModAttribute": {
+      "runs": "read on every peer that loads the mod; the join check runs on the server and the client",
+      "needs": "per Requirement: the server, the clients or both",
+      "vanillaSafe": false,
+      "why": "Depends on Requirement: EveryoneMustHave and ClientMustHave refuse a vanilla client at join; ServerMustHave, VersionCheckOnly and NotChecked let it in",
+      "source": "src/Pure/Compatibility.cs:148"
+    },
+    "Runeskald.Compat.ServerModState": {
+      "runs": "any (answer of ModCompat.ServerHas)",
+      "needs": "the asking machine",
+      "vanillaSafe": true,
+      "why": "Result enum: Unknown before the handshake, Absent when the server has no Runeskald or no such mod; with Jotunn installed, Present also for a mod built on Jotunn that Jotunn reports on the server",
+      "source": "src/Compat/ModCompat.cs:238"
+    },
+    "Runeskald.Content.ContentModule": {
+      "runs": "every peer (each applies content to its own ObjectDB and ZNetScene)",
+      "needs": "every machine that should have the content",
+      "vanillaSafe": false,
+      "why": "Content goes into this machine's own tables only; a vanilla peer never has it",
+      "source": "src/Content/ContentModule.cs:42"
+    },
+    "Runeskald.Content.Conversions": {
+      "runs": "the station's owner runs it; the tables are built on every peer",
+      "needs": "every peer that can own the station",
+      "vanillaSafe": false,
+      "why": "A vanilla station owner runs the vanilla conversion list, so a modded conversion works only while a modded player owns the station",
+      "source": "src/Content/ContentModule.cs:472"
+    },
+    "Runeskald.Content.CustomSkills": {
+      "runs": "each player's own game (its Skills)",
+      "needs": "the player who uses the skill",
+      "vanillaSafe": true,
+      "why": "Skills are per player and not sent; a game without the mod drops the skill when it loads that character",
+      "source": "src/Content/CustomSkills.cs:136"
+    },
+    "Runeskald.Content.Items": {
+      "runs": "every peer (its own ObjectDB); a dropped item runs on its object owner",
+      "needs": "the server and every client that should see or use the item",
+      "vanillaSafe": false,
+      "why": "A vanilla game does not create objects of an unknown prefab ('Missing prefab hash'), so its player cannot see, hold or craft the item",
+      "source": "src/Content/ContentModule.cs:203"
+    },
+    "Runeskald.Content.PieceDef": {
+      "runs": "as Pieces",
+      "needs": "as Pieces",
+      "vanillaSafe": false,
+      "why": "Options of Pieces: build-menu table, costs and station",
+      "source": "src/Content/Definitions.cs:40"
+    },
+    "Runeskald.Content.Pieces": {
+      "runs": "the builder's client (build menu); a placed piece runs on its owner",
+      "needs": "the server and every client that builds or sees the piece",
+      "vanillaSafe": false,
+      "why": "A vanilla player has no menu entry and its game skips objects of an unknown prefab, so it never sees the placed piece",
+      "source": "src/Content/ContentModule.cs:416"
+    },
+    "Runeskald.Content.Prefabs": {
+      "runs": "any (this machine's prefab table)",
+      "needs": "every peer that must create objects of the prefab",
+      "vanillaSafe": false,
+      "why": "Register adds a networked prefab to this machine only; a vanilla game skips objects of it",
+      "source": "src/Content/Prefabs.cs:179"
+    },
+    "Runeskald.Content.RecipeDef": {
+      "runs": "as Recipes",
+      "needs": "as Recipes",
+      "vanillaSafe": false,
+      "why": "Options of Recipes: item, station and costs",
+      "source": "src/Content/Definitions.cs:21"
+    },
+    "Runeskald.Content.Recipes": {
+      "runs": "the crafting player's own game",
+      "needs": "every client that should see or craft the recipe",
+      "vanillaSafe": false,
+      "why": "Recipes live in each machine's ObjectDB: a vanilla player never sees modded recipes and keeps vanilla ones a mod disabled or edited",
+      "source": "src/Content/ContentModule.cs:288"
+    },
+    "Runeskald.Content.RequirementDef": {
+      "runs": "as Recipes and Pieces",
+      "needs": "as Recipes and Pieces",
+      "vanillaSafe": false,
+      "why": "Options of Recipes and Pieces: one cost line by item name",
+      "source": "src/Content/Definitions.cs:6"
+    },
+    "Runeskald.Content.SkillDefinition": {
+      "runs": "each player's own game",
+      "needs": "the player who uses the skill",
+      "vanillaSafe": true,
+      "why": "Options of CustomSkills",
+      "source": "src/Content/CustomSkills.cs:13"
+    },
+    "Runeskald.Content.StatusEffects": {
+      "runs": "every peer (its own ObjectDB)",
+      "needs": "every peer that applies or shows the effect",
+      "vanillaSafe": false,
+      "why": "A vanilla peer's ObjectDB lacks the effect, so it cannot show or run it",
+      "source": "src/Content/ContentModule.cs:232"
+    },
+    "Runeskald.Core.Patches": {
+      "runs": "any (this machine's Harmony patches)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Local patch status; nothing is sent",
+      "source": "src/Core/Patches.cs:36"
+    },
+    "Runeskald.Core.PatchKind": {
+      "runs": "any",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Kind of a local Harmony patch",
+      "source": "src/Core/Patches.cs:9"
+    },
+    "Runeskald.Core.RuneskaldReport": {
+      "runs": "any; an admin's client also asks the server for its part",
+      "needs": "the calling machine; the server part needs Runeskald there",
+      "vanillaSafe": true,
+      "why": "Builds a local text report; the server part is fetched only by an admin",
+      "source": "src/Core/RuneskaldReport.cs:116"
+    },
+    "Runeskald.Core.SafeEvents": {
+      "runs": "any (local event helper)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Runs the subscribers of a local event one by one; nothing is sent",
+      "source": "src/Core/Log.cs:44"
+    },
+    "Runeskald.Data.ItemValues": {
+      "runs": "whoever holds the item (its inventory or chest owner)",
+      "needs": "the machine that writes; vanilla games carry the values anyway",
+      "vanillaSafe": true,
+      "why": "Values sit in the game's own ItemData.m_customData, which vanilla copies, saves and sends; a stack merge drops them",
+      "source": "src/Data/ItemValues.cs:101"
+    },
+    "Runeskald.Data.ModItemData": {
+      "runs": "whoever holds the item",
+      "needs": "the machine that writes",
+      "vanillaSafe": true,
+      "why": "One mod's values on one item, in the game's own item data; no patch",
+      "source": "src/Data/ItemValues.cs:98"
+    },
+    "Runeskald.Data.ModPlayerData": {
+      "runs": "the player's own game",
+      "needs": "the machine that holds the character",
+      "vanillaSafe": true,
+      "why": "Uses the game's own Player.m_customData in the character file; other players never see it",
+      "source": "src/Data/ModData.cs:62"
+    },
+    "Runeskald.Data.ModWorldData": {
+      "runs": "the server (single player, host or dedicated server)",
+      "needs": "the server only",
+      "vanillaSafe": true,
+      "why": "Files sit in the server's save folder; clients never see them",
+      "source": "src/Data/ModData.cs:222"
+    },
+    "Runeskald.Data.PlayerData": {
+      "runs": "the player's own game (character load and save)",
+      "needs": "the machine that holds the character",
+      "vanillaSafe": true,
+      "why": "Hooks Player.Load and Save on this machine only",
+      "source": "src/Data/ModData.cs:25"
+    },
+    "Runeskald.Data.WorldData": {
+      "runs": "the server, written when the game saves the world",
+      "needs": "the server only",
+      "vanillaSafe": true,
+      "why": "Reads and writes only on the server (Available checks Session.IsServer)",
+      "source": "src/Data/ModData.cs:154"
+    },
+    "Runeskald.Input.Hotkey": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Local key binding, never sent",
+      "source": "src/Input/Hotkeys.cs:85"
+    },
+    "Runeskald.Input.HotkeyOptions": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Options of Hotkeys",
+      "source": "src/Input/Hotkeys.cs:69"
+    },
+    "Runeskald.Input.Hotkeys": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Reads this machine's input and fires a local callback",
+      "source": "src/Input/Hotkeys.cs:124"
+    },
+    "Runeskald.Input.HotkeyTrigger": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Options of Hotkeys: pressed, released or held",
+      "source": "src/Input/Hotkeys.cs:67"
+    },
+    "Runeskald.Input.InputState": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Reads local chat, console and window state",
+      "source": "src/Input/Hotkeys.cs:13"
+    },
+    "Runeskald.Localization.Translations": {
+      "runs": "every peer (its own language table)",
+      "needs": "each machine that shows the text",
+      "vanillaSafe": true,
+      "why": "Words go into this machine's table only; nothing is sent",
+      "source": "src/Localization/Translations.cs:34"
+    },
+    "Runeskald.Map.MapPins": {
+      "runs": "the player's game (own map)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Pins go on this player's own map; others never see them",
+      "source": "src/Map/MapPins.cs:55"
+    },
+    "Runeskald.Net.Channel": {
+      "runs": "both ends; the handler runs on the receiving peer",
+      "needs": "both ends of the channel",
+      "vanillaSafe": true,
+      "why": "Without Runeskald on the far side nothing answers: requests time out to onFail, and a vanilla game silently skips the unknown RPC",
+      "source": "src/Net/Channel.cs:182"
+    },
+    "Runeskald.Net.ChannelDirection": {
+      "runs": "checked on the receiving peer",
+      "needs": "both ends of the channel",
+      "vanillaSafe": true,
+      "why": "Options of Channel: a message in the wrong direction is dropped on arrival",
+      "source": "src/Net/Channel.cs:165"
+    },
+    "Runeskald.Net.ChannelOptions": {
+      "runs": "checked on the receiving peer",
+      "needs": "both ends of the channel",
+      "vanillaSafe": true,
+      "why": "Options of Channel: direction, admin-only (checked on the server by connection) and size limit",
+      "source": "src/Net/Channel.cs:134"
+    },
+    "Runeskald.Net.MessageHandler": {
+      "runs": "the receiving peer",
+      "needs": "both ends of the channel",
+      "vanillaSafe": true,
+      "why": "Callback of Channel; a peer without Runeskald never calls it",
+      "source": "src/Net/RuneNet.cs:11"
+    },
+    "Runeskald.Net.NetPeer": {
+      "runs": "any (the other end of one connection)",
+      "needs": "the calling machine",
+      "vanillaSafe": true,
+      "why": "Identity (platform id, admin flag) comes from the connection; the server keeps one for vanilla clients too",
+      "source": "src/Net/NetPeer.cs:76"
+    },
+    "Runeskald.Net.NetPeerStats": {
+      "runs": "any",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Local counters of Runeskald traffic",
+      "source": "src/Net/NetPeer.cs:124"
+    },
+    "Runeskald.Net.RequestHandler": {
+      "runs": "the receiving peer",
+      "needs": "both ends of the channel",
+      "vanillaSafe": true,
+      "why": "Callback of Channel requests; its return value is sent back",
+      "source": "src/Net/RuneNet.cs:12"
+    },
+    "Runeskald.Net.RuneNet": {
+      "runs": "every peer (one RPC on each connection)",
+      "needs": "both ends of a channel",
+      "vanillaSafe": true,
+      "why": "A vanilla game silently skips an RPC name it does not know (ZRpc.HandlePackage), so frames to it do nothing",
+      "source": "src/Net/RuneNet.cs:119"
+    },
+    "Runeskald.Services.ModServices": {
+      "runs": "any (between mods in one game)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Nothing is sent; a dedicated server has its own table",
+      "source": "src/Services/ModServices.cs:31"
+    },
+    "Runeskald.Shared.OwnershipBatchResult": {
+      "runs": "the requesting peer",
+      "needs": "the requester; each owner must run Runeskald",
+      "vanillaSafe": true,
+      "why": "Result of RequestOwnershipAll; objects whose owner has no Runeskald answer NoAnswer after the time-out",
+      "source": "src/Shared/OwnershipSet.cs:8"
+    },
+    "Runeskald.Shared.OwnershipGuard": {
+      "runs": "the object's current owner",
+      "needs": "the owner's game",
+      "vanillaSafe": true,
+      "why": "A vanilla owner never runs it and never answers, so the requester gets NoAnswer",
+      "source": "src/Shared/SharedObjects.cs:368"
+    },
+    "Runeskald.Shared.OwnershipSet": {
+      "runs": "the requesting peer",
+      "needs": "the requester; each owner must run Runeskald",
+      "vanillaSafe": true,
+      "why": "Asks owners through SharedObjects; an object with a vanilla owner is skipped",
+      "source": "src/Shared/OwnershipSet.cs:77"
+    },
+    "Runeskald.Shared.OwnershipSetOptions": {
+      "runs": "the requesting peer",
+      "needs": "as OwnershipSet",
+      "vanillaSafe": true,
+      "why": "Options of OwnershipSet: limits, time-out and keep time",
+      "source": "src/Shared/OwnershipSet.cs:31"
+    },
+    "Runeskald.Shared.OwnershipSetState": {
+      "runs": "the requesting peer",
+      "needs": "as OwnershipSet",
+      "vanillaSafe": true,
+      "why": "State of an OwnershipSet",
+      "source": "src/Shared/OwnershipSet.cs:54"
+    },
+    "Runeskald.Shared.SharedObjects": {
+      "runs": "the requester asks; the object's owner decides",
+      "needs": "the requester and the owner; the server only forwards",
+      "vanillaSafe": true,
+      "why": "Only an owner with Runeskald answers; otherwise NoAnswer after the time-out",
+      "source": "src/Shared/SharedObjects.cs:303"
+    },
+    "Runeskald.State.StateMigration": {
+      "runs": "the server (when saved stores load)",
+      "needs": "the server",
+      "vanillaSafe": true,
+      "why": "Upgrades saved values on the server before the store is ready",
+      "source": "src/State/SyncedState.cs:23"
+    },
+    "Runeskald.State.StateStore": {
+      "runs": "the server owns the values; subscribed peers hold a copy",
+      "needs": "the server and every client that wants the values live",
+      "vanillaSafe": true,
+      "why": "The server sends only to clients that subscribe; a client on a server without Runeskald gets the defaults",
+      "source": "src/State/SyncedState.cs:308"
+    },
+    "Runeskald.State.StateValidator": {
+      "runs": "the server (checks a player's change)",
+      "needs": "the server",
+      "vanillaSafe": true,
+      "why": "Runs on the server; a validator that throws refuses the change",
+      "source": "src/State/SyncedState.cs:17"
+    },
+    "Runeskald.State.StateValue`1": {
+      "runs": "every peer (typed read of a store key)",
+      "needs": "as StateStore",
+      "vanillaSafe": true,
+      "why": "Typed view of a StateStore key; the default while the store is not live",
+      "source": "src/State/SyncedState.cs:599"
+    },
+    "Runeskald.State.StoreOptions": {
+      "runs": "the server (fixed when the store is made)",
+      "needs": "the server and the store's clients",
+      "vanillaSafe": true,
+      "why": "Options of StateStore: who may write, saved on the server, sent to clients or server only",
+      "source": "src/State/SyncedState.cs:26"
+    },
+    "Runeskald.State.SyncedState": {
+      "runs": "the server is authoritative; clients subscribe and ask for changes",
+      "needs": "the server and every client that wants the state",
+      "vanillaSafe": true,
+      "why": "Without the server's capability a client is ready at once with defaults and sends nothing",
+      "source": "src/State/SyncedState.cs:155"
+    },
+    "Runeskald.Sync.ConfigEditAnswer": {
+      "runs": "an admin's client (the server's answer to an edit)",
+      "needs": "the server and the editing admin's client",
+      "vanillaSafe": true,
+      "why": "Only Runeskald admin clients send or receive it",
+      "source": "src/Sync/ConfigSync.cs:237"
+    },
+    "Runeskald.Sync.ConfigSync": {
+      "runs": "the server sends; clients apply in memory; admin edits run on the server",
+      "needs": "the server and every client that should follow the server's values",
+      "vanillaSafe": true,
+      "why": "A vanilla client skips the snapshot RPC and keeps its own config; nobody is refused for config",
+      "source": "src/Sync/ConfigSync.cs:162"
+    },
+    "Runeskald.Sync.ModConfig": {
+      "runs": "the server (values in force); clients apply them",
+      "needs": "the server and every client that follows the values",
+      "vanillaSafe": true,
+      "why": "Server values override client values in memory only; client files are never overwritten",
+      "source": "src/Sync/ConfigSync.cs:366"
+    },
+    "Runeskald.Sync.SyncedEntryInfo": {
+      "runs": "any (read-only view of an entry)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Read-only description of one synced entry",
+      "source": "src/Sync/ConfigSync.cs:896"
+    },
+    "Runeskald.Sync.SyncedValue`1": {
+      "runs": "the server sets; clients receive",
+      "needs": "the server and every client that follows the value",
+      "vanillaSafe": true,
+      "why": "A client cannot set it while the server's value is in force",
+      "source": "src/Sync/ConfigSync.cs:828"
+    },
+    "Runeskald.Sync.SyncedValueBase": {
+      "runs": "the server sets; clients receive",
+      "needs": "as SyncedValue",
+      "vanillaSafe": true,
+      "why": "Base of SyncedValue",
+      "source": "src/Sync/ConfigSync.cs:798"
+    },
+    "Runeskald.Sync.SyncMode": {
+      "runs": "read on the server and the clients",
+      "needs": "the server and the clients that follow the config",
+      "vanillaSafe": true,
+      "why": "Options of ConfigSync: ServerEnforced lets admins edit, ServerOnly keeps the server's own file",
+      "source": "src/Sync/ConfigSync.cs:12"
+    },
+    "Runeskald.UI.AdminPanel": {
+      "runs": "an admin's client (never a dedicated server); asks the server for data",
+      "needs": "the admin's client and the server",
+      "vanillaSafe": true,
+      "why": "A local window; it asks the server only when an admin opens it",
+      "source": "src/UI/AdminPanel.cs:99"
+    },
+    "Runeskald.UI.AdminTab": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "A tab of the local admin window",
+      "source": "src/UI/AdminPanel.cs:616"
+    },
+    "Runeskald.UI.AdminTabContext": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Drawing helper handed to a tab",
+      "source": "src/UI/AdminPanel.cs:690"
+    },
+    "Runeskald.UI.AdminTabOptions": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Options of AdminPanel tabs; AdminOnly hides a tab from non-admins",
+      "source": "src/UI/AdminPanel.cs:605"
+    },
+    "Runeskald.UI.DragWindow": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Local window drag component",
+      "source": "src/UI/GameUI.cs:544"
+    },
+    "Runeskald.UI.GameFont": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Font choice of GameUI",
+      "source": "src/UI/GameUI.cs:12"
+    },
+    "Runeskald.UI.GameMessages": {
+      "runs": "Center, Chat and Console: the player's game; ToEveryone: the server",
+      "needs": "the calling machine; ToEveryone: the server",
+      "vanillaSafe": true,
+      "why": "ToEveryone uses the game's own ShowMessage broadcast, which vanilla clients show; the rest is local",
+      "source": "src/UI/GameMessages.cs:79"
+    },
+    "Runeskald.UI.GameUI": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Builds local windows and input blocking; nothing is sent",
+      "source": "src/UI/GameUI.cs:45"
+    },
+    "Runeskald.Worldgen.Spawns": {
+      "runs": "the zone owner (whose SpawnSystem runs the zone)",
+      "needs": "every peer that can own a zone",
+      "vanillaSafe": false,
+      "why": "A vanilla zone owner spawns from its own tables, so spawn changes apply only in zones a modded player owns",
+      "source": "src/Worldgen/Worldgen.cs:24"
+    },
+    "Runeskald.Worldgen.Vegetation": {
+      "runs": "the peer that first generates a zone",
+      "needs": "every peer that can generate a zone",
+      "vanillaSafe": false,
+      "why": "A vanilla peer that generates a zone places only vanilla vegetation, so the world differs by who came first",
+      "source": "src/Worldgen/Worldgen.cs:105"
+    },
+    "Runeskald.Pure.*": {
+      "runs": "any (game-free rules)",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing",
+      "source": "src/Pure (no file uses UnityEngine or a game type)"
+    }
+  }
+}
