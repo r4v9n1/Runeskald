@@ -22,7 +22,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\Console\*.cs" />
-    <Compile Include="src\Shared\RsLog.cs;src\Shared\Shared.cs;src\Shared\CfgText.cs;src\Shared\LiveRules.cs" />
+    <Compile Include="src\Shared\RsLog.cs;src\Shared\Shared.cs;src\Shared\CfgText.cs;src\Shared\LiveRules.cs;src\Shared\Report.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>

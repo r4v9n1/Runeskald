@@ -45,6 +45,8 @@ namespace RuneskaldPreloader.Tests
                 Run("Screen: statuses, order and alerts", ScreenModelWorks);
                 Run("Screen: follower reads whole lines and restarts on a new file", FollowerWorks);
                 Run("Window exe: --render-once prints the screen", WindowRenderOnce);
+                Run("Report: one file per session, ten kept, end of a huge log", ReportPerSession);
+                Run("Shipped DLLs: start no program", NoProgramInDlls);
                 Run("Report: user folder is removed", ReportPrivate);
                 Run("Scan: the guard DLL matches the game (positive control)", ScanPositive);
                 Run("Scan: a renamed game member is caught (negative control)", ScanNegativeMember);
@@ -450,6 +452,59 @@ namespace RuneskaldPreloader.Tests
             string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string text = Report.Private("path " + profile + "\\AppData\\x and " + profile.Replace('\\', '/') + "/y");
             True(!text.ToLowerInvariant().Contains(profile.ToLowerInvariant()) && text.Contains("%USERPROFILE%\\AppData"), text);
+        }
+
+        /// <summary>The report a session keeps: one file per session, the newest ten, only the end of a huge BepInEx log.</summary>
+        private static void ReportPerSession()
+        {
+            string root = Path.Combine(_temp, "report", "BepInEx"), data = Path.Combine(root, Names.DataFolder);
+            Directory.CreateDirectory(data);
+            Directory.CreateDirectory(Path.Combine(root, "plugins", "Cool"));
+            File.WriteAllText(Path.Combine(root, "plugins", "Cool", "Cool.dll"), "x");
+            for (int i = 10; i < 22; i++) File.WriteAllText(Path.Combine(data, "report-202601" + i + "-120000.txt"), "old");
+            File.WriteAllText(Path.Combine(root, Names.LogFile), "session line");
+            var session = new DateTime(2026, 12, 12, 18, 0, 0);
+            string first = Report.Write(root, session, null);
+            string text = File.ReadAllText(first);
+            True(text.Contains("session line") && text.Contains("plugins/Cool/Cool.dll  1 bytes") && text.Contains("(not written yet") && text.Contains("(no LogOutput.log)"), text);
+            True(!text.Contains("Mod check"), "no mod check section without a check");
+            File.WriteAllText(Path.Combine(data, Names.ActivityFile), "activity body");
+            // The game still has the BepInEx log open for writing while the report reads it.
+            using (var s = new FileStream(Path.Combine(root, "LogOutput.log"), FileMode.Create, FileAccess.Write, FileShare.Read))
+            using (var w = new StreamWriter(s))
+            {
+                w.WriteLine("[Error  :Early] first error");
+                string filler = new string('x', 1000);
+                for (int i = 0; i < Report.MaxLogBytes / 1000 + 10; i++) w.WriteLine(filler);
+                w.WriteLine("[Error  :Cool] last error");
+                w.Flush();
+                string second = Report.Write(root, session, new List<string> { "checked 3 files" });
+                Equal(first, second, "same session, same file");
+            }
+            text = File.ReadAllText(first);
+            True(text.Contains("activity body") && text.Contains("last error") && !text.Contains("first error") && text.Contains("checked 3 files"), "second report");
+            Equal(Report.Kept, Directory.GetFiles(data, "report-*.txt").Length, "reports kept");
+            True(File.Exists(Path.Combine(data, "report-20260121-120000.txt")) && !File.Exists(Path.Combine(data, "report-20260112-120000.txt")), "the oldest go first");
+        }
+
+        /// <summary>The shipped DLLs start no program and name no program file.</summary>
+        private static void NoProgramInDlls()
+        {
+            string guard = Arg("guard");
+            string patcher = Path.Combine(Path.GetDirectoryName(guard), "..", "..", "patchers", "RuneskaldPreloader", "RuneskaldPreloader.Patcher.dll");
+            foreach (string dll in new[] { guard, patcher })
+                using (var a = AssemblyDefinition.ReadAssembly(dll))
+                {
+                    var calls = a.MainModule.GetMemberReferences().Where(m => m.DeclaringType.FullName == "System.Diagnostics.ProcessStartInfo" || (m.DeclaringType.FullName == "System.Diagnostics.Process" && m.Name == "Start")).Select(m => m.FullName).ToList();
+                    Equal(0, calls.Count, Path.GetFileName(dll) + " starts a program: " + string.Join(", ", calls));
+                    foreach (var t in a.MainModule.Types)
+                        foreach (var m in t.Methods.Where(x => x.HasBody))
+                            foreach (var ins in m.Body.Instructions)
+                            {
+                                var s = ins.Operand as string;
+                                if (s != null) True(s.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) < 0, Path.GetFileName(dll) + " names a program: " + s);
+                            }
+                }
         }
 
         // ---------- scan ----------

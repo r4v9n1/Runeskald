@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3
+
+- The window program is not shipped any more; its source and tests stay in `src/Console`. The patcher starts no program, and
+  the settings `[Window] ShowWindow` and `[Checks] ScanMods` are gone (a value left in the .cfg does nothing).
+- The guard plugin writes the report: one file per session, brought up to date at the main menu, after entering a world and
+  when the game closes; the newest ten are kept; setting `[Checks] SaveReport`.
+
 ## 1.2.2
 
 Same Preloader code as 1.2.1, with Runeskald's version number.

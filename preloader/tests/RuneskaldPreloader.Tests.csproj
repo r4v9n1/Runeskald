@@ -14,7 +14,7 @@
     <!-- Game-free code plus the BepInEx ConfigFile adapter; no Unity or game file is loaded. -->
     <Compile Include="..\src\Shared\*.cs" />
     <Compile Include="..\src\Guard\CfgBinding.cs;..\src\Guard\PatchWalk.cs;..\src\Guard\ConfigWalk.cs" />
-    <Compile Include="..\src\Console\Scanner.cs;..\src\Console\ScreenModel.cs;..\src\Console\Report.cs;..\src\Console\LogFollower.cs;..\src\Console\Pages.cs" />
+    <Compile Include="..\src\Console\Scanner.cs;..\src\Console\ScreenModel.cs;..\src\Console\LogFollower.cs;..\src\Console\Pages.cs" />
     <Compile Include="*.cs" />
   </ItemGroup>
   <ItemGroup>

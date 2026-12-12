@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.2.2**
+Current release: **1.2.3**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -12,14 +12,19 @@ on the server.
 
 ## Runeskald Preloader (included)
 
-A small window opens with the game and shows how your mods are doing, without the wall of text in the BepInEx console:
-one line per mod (**OK**, **ERRORS**, **FAILED** with the reason, **DOUBLE**), odd values in settings files, a check of
-each mod file against your game version, and the game's stage. Keys `1` to `6` switch pages: **Live** (what mods do
-while you play), **Mods** (a table of every mod), **Clashes** (where mods change the same game code), **Logs** (warnings
-and errors grouped) and **Details**. `R` saves a report to share when you ask for help (your user folder name removed).
-It changes no game code, runs at low priority as its own program, and closes 2 minutes after the game.
-Turn the window off with `[Window] ShowWindow = false` in `BepInEx/config/r4v9n1.runeskaldpreloader.cfg`.
-Windows only; the dedicated server gets no window.
+It keeps an eye on your mods and writes what it finds to files you can read or share. It opens no window and starts no
+other program.
+
+- `BepInEx/runeskald.log`: one line per mod (**OK**, **ERRORS** with the first error, **FAILED** with the reason,
+  **DOUBLE**), odd values in settings files, and the game's stage, without the wall of text in the BepInEx log.
+- `BepInEx/RuneskaldPreloader/activity.txt`: what each mod does (patches, settings, keys, commands, content), and where
+  mods change the same game code.
+- `BepInEx/RuneskaldPreloader/live.txt`: what mods do around you while you play.
+- `BepInEx/RuneskaldPreloader/report-<date>.txt`: one report per game session to share when you ask for help (your user
+  folder name removed); the newest ten are kept.
+
+When a mod's patch on a game method keeps failing, it is switched off there until the game restarts, so the game goes on.
+Settings are in `BepInEx/config/r4v9n1.runeskaldpreloader.cfg`.
 
 ## Works with Jotunn mods
 
@@ -63,7 +68,7 @@ editor the API help, and `Runeskald.pdb` gives line numbers in error traces when
 Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.2.2" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.2.3" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own

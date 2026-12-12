@@ -22,6 +22,8 @@ if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "dotnet SDK is 
 $Dist = Join-Path $OutDir "dist"
 $PatcherOut = Join-Path $Dist "BepInEx\patchers\RuneskaldPreloader"
 $PluginOut = Join-Path $Dist "BepInEx\plugins\RuneskaldPreloader"
+# The window program is not shipped since 1.2.3: it is built next to dist, only for its tests.
+$WindowOut = Join-Path $OutDir "window"
 if (Test-Path -LiteralPath $Dist) { Remove-Item -LiteralPath $Dist -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $PatcherOut, $PluginOut | Out-Null
 
@@ -36,24 +38,23 @@ function Build-Project([string]$Project, [string]$Name, [string]$Output) {
 
 Build-Project "RuneskaldPreloader.Patcher.csproj" "Patcher" $PatcherOut
 Build-Project "RuneskaldPreloader.Guard.csproj" "Guard" $PluginOut
-Build-Project "RuneskaldConsole.csproj" "Console" $PluginOut
 
-# Only our own files ship: the SDK may copy config files next to the exe.
+# Only our own files ship: the SDK may copy other files next to them.
 foreach ($f in Get-ChildItem -LiteralPath $PatcherOut, $PluginOut -File) {
-    if ($f.Name -notmatch '^(RuneskaldPreloader\.(Patcher|Guard)|RuneskaldConsole)\.(dll|exe|pdb)$') { Remove-Item -LiteralPath $f.FullName -Force }
+    if ($f.Name -notmatch '^RuneskaldPreloader\.(Patcher|Guard)\.(dll|pdb)$') { Remove-Item -LiteralPath $f.FullName -Force }
 }
 $Expected = @(
     (Join-Path $PatcherOut "RuneskaldPreloader.Patcher.dll"),
-    (Join-Path $PluginOut "RuneskaldPreloader.Guard.dll"),
-    (Join-Path $PluginOut "RuneskaldConsole.exe"))
+    (Join-Path $PluginOut "RuneskaldPreloader.Guard.dll"))
 foreach ($f in $Expected) { if (!(Test-Path -LiteralPath $f -PathType Leaf)) { throw "Fresh build output missing: $f" } }
 
 if (!$SkipTests) {
+    Build-Project "RuneskaldConsole.csproj" "Console" $WindowOut
     $TestDir = Join-Path $OutDir "tests"
     $TestExe = Join-Path $TestDir "RuneskaldPreloader.Tests.exe"
     if (Test-Path -LiteralPath $TestExe) { Remove-Item -LiteralPath $TestExe -Force }
     Build-Project "tests\RuneskaldPreloader.Tests.csproj" "Tests" $TestDir
-    & $TestExe --guard (Join-Path $PluginOut "RuneskaldPreloader.Guard.dll") --managed $ManagedDir --core $BepInExDir --console (Join-Path $PluginOut "RuneskaldConsole.exe")
+    & $TestExe --guard (Join-Path $PluginOut "RuneskaldPreloader.Guard.dll") --managed $ManagedDir --core $BepInExDir --console (Join-Path $WindowOut "RuneskaldConsole.exe")
     if ($LASTEXITCODE -ne 0) { throw "RuneskaldPreloader tests failed (exit code $LASTEXITCODE)." }
 }
 

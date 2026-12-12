@@ -11,8 +11,17 @@ using Con = System.Console;
 
 namespace RuneskaldPreloader.Console
 {
+    /// <summary>File names only the window used to hand over; the window is not part of the package since 1.2.3.</summary>
+    internal static class WindowNames
+    {
+        public const string ScanResultFile = "scan-result.txt";
+        /// <summary>A window whose game closed writes its pid here; the next game hands itself to that window.</summary>
+        public const string WindowFile = "window.txt";
+        public const string HandoffFile = "window-handoff.txt";
+    }
+
     /// <summary>
-    /// The Runeskald Preloader window. Started by the preloader part with the game's process id. It checks mod files against
+    /// The Runeskald Preloader window (not in the package since 1.2.3; kept with its tests). Started by the preloader part with the game's process id. It checks mod files against
     /// the game version (once, cached), then shows runeskald.log as a clean status screen until the game closes.
     /// Closing this window does not touch the game.
     /// </summary>
@@ -66,7 +75,7 @@ namespace RuneskaldPreloader.Console
             };
             if (!options.ContainsKey("noscan") && !string.IsNullOrEmpty(_managed)) StartScan(core);
             int result = Watch();
-            try { File.Delete(DataPath(Names.WindowFile)); } catch (Exception) { }
+            try { File.Delete(DataPath(WindowNames.WindowFile)); } catch (Exception) { }
             return result;
         }
 
@@ -133,8 +142,8 @@ namespace RuneskaldPreloader.Console
                     lines.Add("summary\t" + r.Summary() + (r.FromCache ? "" : " (" + (r.Milliseconds / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s)"));
                     lines.Add("end");
                     Directory.CreateDirectory(data);
-                    string tmp = Path.Combine(data, Names.ScanResultFile + ".tmp");
-                    string final = Path.Combine(data, Names.ScanResultFile);
+                    string tmp = Path.Combine(data, WindowNames.ScanResultFile + ".tmp");
+                    string final = Path.Combine(data, WindowNames.ScanResultFile);
                     File.WriteAllLines(tmp, lines.ToArray(), new UTF8Encoding(false));
                     if (File.Exists(final)) File.Delete(final);
                     File.Move(tmp, final);
@@ -183,7 +192,7 @@ namespace RuneskaldPreloader.Console
                     }
                     keepOpen = false;
                     _footer = ClosedFooter(CloseAfterGameExitSeconds);
-                    try { Directory.CreateDirectory(DataPath("")); File.WriteAllText(DataPath(Names.WindowFile), Process.GetCurrentProcess().Id.ToString()); } catch (Exception) { }
+                    try { Directory.CreateDirectory(DataPath("")); File.WriteAllText(DataPath(WindowNames.WindowFile), Process.GetCurrentProcess().Id.ToString()); } catch (Exception) { }
                     changed = true;
                 }
                 else if (gameGoneAt != DateTime.MinValue && TakeHandoff())
@@ -315,14 +324,14 @@ namespace RuneskaldPreloader.Console
         /// <summary>A new game asked this window to show its session: take its pid and start its mod check.</summary>
         private static bool TakeHandoff()
         {
-            string handoff = DataPath(Names.HandoffFile);
+            string handoff = DataPath(WindowNames.HandoffFile);
             try
             {
                 if (!File.Exists(handoff)) return false;
                 string[] lines = File.ReadAllLines(handoff);
                 int pid;
                 if (lines.Length < 2 || !int.TryParse(lines[0], out pid)) return false;
-                File.Delete(DataPath(Names.WindowFile));
+                File.Delete(DataPath(WindowNames.WindowFile));
                 File.Delete(handoff);
                 _pid = pid;
                 _footer = null;
@@ -352,6 +361,18 @@ namespace RuneskaldPreloader.Console
             catch (Exception) { }
         }
 
+        private static List<string> ScanLines(ScanResult scan)
+        {
+            if (scan == null) return new List<string> { "(not run in this window: it is off in the settings or still running)" };
+            var lines = new List<string>
+            {
+                scan.Summary() + (scan.FromCache ? " (from cache: no file changed since the last check)" : ""),
+                "game references " + scan.GameRefs + ", Harmony targets " + scan.HarmonyTargets + ", name lookups " + scan.NameLookups,
+            };
+            foreach (var p in scan.Problems) lines.Add("  " + p.File + ": " + p.Text);
+            return lines;
+        }
+
         private static bool HandleKey(ConsoleKey key, ScreenModel model, string logPath)
         {
             if (key == ConsoleKey.Escape && _pages.Page != Pages.Status) { _pages.Page = Pages.Status; return true; }
@@ -366,7 +387,7 @@ namespace RuneskaldPreloader.Console
                     {
                         ScanResult scan;
                         lock (ScanGate) scan = _scan;
-                        string path = Report.Write(_bepinex, scan);
+                        string path = Report.Write(_bepinex, DateTime.Now, ScanLines(scan));
                         _footer = "Report saved: " + Report.Private(path) + " (opening it)";
                         Open(path);
                     }

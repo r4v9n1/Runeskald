@@ -16,7 +16,7 @@ namespace RuneskaldPreloader.Guard
 {
     /// <summary>
     /// The live feed: every 2 s in the world it compares what mods have around the player, in the inventory, on the
-    /// character and in Harmony with the look before, and writes the differences to live.txt for the window's Live page.
+    /// character and in Harmony with the look before, and writes the differences to live.txt.
     /// Read only, no patches; it reads the same game lists as activity.txt. Nothing goes to runeskald.log.
     /// </summary>
     public sealed partial class GuardPlugin
@@ -38,7 +38,7 @@ namespace RuneskaldPreloader.Guard
 
         private void LiveAwake()
         {
-            _liveFeed = Config.Bind("Checks", "LiveFeed", true, "While you play, note what mods do around you every 2 s: mod objects built, removed or changing owner, mod items gained or used, values mods set on your character, patches added during play and new clashes. Read only; written to " + Names.DataFolder + "/" + LiveRules.File + " for the window's Live page (key 2), never to runeskald.log.");
+            _liveFeed = Config.Bind("Checks", "LiveFeed", true, "While you play, note what mods do around you every 2 s: mod objects built, removed or changing owner, mod items gained or used, values mods set on your character, patches added during play and new clashes. Read only; written to " + Names.DataFolder + "/" + LiveRules.File + ", never to runeskald.log.");
             try
             {
                 string folder = Path.Combine(Paths.BepInExRootPath, Names.DataFolder);

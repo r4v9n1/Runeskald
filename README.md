@@ -74,7 +74,7 @@ data, a request to the server, a hotkey, a window, map pins and commands), each 
 From NuGet (one line in your .csproj; the package holds the same DLL and help file as the release):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.2.2" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.2.3" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your output. Or by hand: get `Runeskald.dll` and `Runeskald.xml` from the release zip (`plugins/Runeskald/`) or from a mod manager's profile, and
@@ -254,7 +254,7 @@ private script and is not part of this repository.
 
 ## Releasing to NuGet
 
-The package is made from the finished release, not built again: `dotnet pack nuget/pack.csproj -p:Version=1.2.2
+The package is made from the finished release, not built again: `dotnet pack nuget/pack.csproj -p:Version=1.2.3
 -p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out`. Attach `R4V9N1.Runeskald.<version>.nupkg` to a GitHub
 release tagged `v<version>`; `.github/workflows/nuget-publish.yml` then pushes it to nuget.org with Trusted Publishing
 (a one-hour key per run, no stored API key). One-time setup: a Trusted Publishing policy on nuget.org for owner

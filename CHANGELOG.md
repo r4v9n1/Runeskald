@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.2.3
+
+Fixed package: the Runeskald Preloader's console program (`RuneskaldConsole.exe`) should not have been packaged with the
+mod. It is removed and the mod is packaged again, with DLLs and the developer help files only.
+
+New and improved:
+
+- The Preloader writes everything itself, without the console: `BepInEx/runeskald.log` (how each mod is doing), and in
+  `BepInEx/RuneskaldPreloader` `activity.txt` (what each mod patches, adds and listens to) and `live.txt` (what mods do
+  while you play).
+- New: the report is saved by itself, one file per game session (`BepInEx/RuneskaldPreloader/report-<date>.txt`, the newest
+  ten are kept). It holds the log, the mod activity, the installed mod files and the last warnings and errors, ready to
+  share when you ask for help. `[Checks] SaveReport = false` in `BepInEx/config/r4v9n1.runeskaldpreloader.cfg` turns it off.
+- The Preloader starts no other program.
+- The settings check, the alerts and the protection against patches that keep failing work as before.
+- Not in this version: the console window with its pages, and the check of mod files against your game version.
+- `Runeskald.xml` (API help in the code editor) and the `.pdb` files stay in the package for mod makers.
+- When you update by hand, delete `RuneskaldConsole.exe` and `RuneskaldConsole.pdb` from
+  `BepInEx/plugins/RuneskaldPreloader`. Left there, they do nothing: the game no longer starts them.
+- Nothing changed in Runeskald itself or for mods that use it. Everything new since 1.1.4 is listed under 1.2.2 to 1.2.0.
+
+Tested and passed on this version (automated runs, in the real game where it says so):
+
+- 219 Runeskald tests and 66 Preloader tests; no public API removed or changed since 1.2.2.
+- Single player in the game, 6 of 6 runs: new world, loading it again, with Jotunn, with other mods, updated over 1.2.2 with
+  the old console file left behind, and Runeskald without the Preloader. The player's saves were unchanged.
+- Fault test in the game: a patch that keeps failing was switched off; when two mods carry the same failing code, both were
+  named and nothing was switched off, as intended.
+- CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein and InventoryLink on a dedicated server, 3 of 3 setups,
+  also against Runeskald 1.1.4 on either side.
+- Jotunn with Runeskald on client and server: 83 of 83 checks.
+- Multiplayer on a dedicated server: 244 of 244 checks in 14 setups (joining, refused joins, missing and older mods, synced
+  settings, admin rights, server restart).
+- Saving a report took 16 to 77 ms in normal sessions.
+
 ## 1.2.2
 
 The first public release of everything listed under 1.2.1 and 1.2.0 below; both were test builds.

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -37,8 +38,7 @@ namespace RuneskaldPreloader.Guard
         private const int EventsPerTick = 500;
         private const int CfgLinesPerMod = 5;
 
-        private ConfigEntry<bool> _showWindow;
-        private ConfigEntry<bool> _scanMods;
+        private ConfigEntry<bool> _saveReport;
         private ConfigEntry<bool> _checkConfigs;
         private ConfigEntry<bool> _watchErrors;
         private ConfigEntry<bool> _showActivity;
@@ -57,22 +57,18 @@ namespace RuneskaldPreloader.Guard
         private string _stage = "";
         private bool _stageBroken;
         private bool _menuWorkDone;
-        private bool _scanDone;
-        private float _scanGiveUpAt;
         private bool _quitWritten;
-        private int _pid;
+        private readonly DateTime _sessionStart = DateTime.Now;
 
         private void Awake()
         {
-            _showWindow = Config.Bind("Window", "ShowWindow", true, "Open the Runeskald Preloader window when the game starts (read by the preloader part at the next start).");
-            _scanMods = Config.Bind("Checks", "ScanMods", true, "Check installed mod files against this game version when the game starts (done by the window, outside the game).");
             _checkConfigs = Config.Bind("Checks", "CheckConfigFiles", true, "Report settings in .cfg files that BepInEx ignores or changes without telling you.");
             _watchErrors = Config.Bind("Checks", "WatchErrors", true, "Count errors per mod and name the first error of each mod in runeskald.log.");
             _showAssets = Config.Bind("Checks", "ModContent", true, "Read the asset bundles mods have open at the main menu, and in the world the content mods added and its problems (missing icons, untranslated names, free recipes, duplicates), and name a removed mod's objects and items. Read only; lists in activity.txt.");
             _contain = Config.Bind("Firewall", "Contain", true, "Catch errors thrown by other mods' Harmony patches so the game method still runs, and switch a mod's patches on a game method off for this session when they keep failing (" + FirewallRules.BurstCount + " errors within " + (int)FirewallRules.BurstSeconds + " s, or " + FirewallRules.SessionCount + " in all). Runeskald's own patches are never touched. Off: errors are only reported, as before 0.4.0. Read at game start.");
-            _showActivity = Config.Bind("Checks", "ModActivity", true, "Read what mods patch, their keys, synced settings, console commands and game events at the main menu and after entering a world; report duplicates (activity.txt, key A in the window).");
+            _showActivity = Config.Bind("Checks", "ModActivity", true, "Read what mods patch, their keys, synced settings, console commands and game events at the main menu and after entering a world; report duplicates (activity.txt).");
+            _saveReport = Config.Bind("Checks", "SaveReport", true, "Keep one report per game session in BepInEx/" + Names.DataFolder + "/report-<date>.txt, to share when you ask for help: runeskald.log, activity.txt, the installed mod files and the last problem lines of the BepInEx log, without your user folder name. Written at the main menu, after you enter a world and when the game closes; the newest " + Report.Kept + " are kept.");
 
-            _pid = System.Diagnostics.Process.GetCurrentProcess().Id;
             string logPath = Path.Combine(Paths.BepInExRootPath, Names.LogFile);
             _events = AppDomain.CurrentDomain.GetData(Names.SlotEvents) as ConcurrentQueue<string[]>;
             _dropped = AppDomain.CurrentDomain.GetData(Names.SlotDropped) as int[];
@@ -81,7 +77,7 @@ namespace RuneskaldPreloader.Guard
                 // The patcher part is missing: start the session here, with less to report.
                 RsLogWriter.Rotate(logPath);
                 _log = new RsLogWriter(logPath);
-                _log.Write(RsTags.Session, "Game started - " + Names.DisplayName + " " + Names.Version + " (the preloader part in BepInEx/patchers is missing: no window, load failures only from BepInEx's list)");
+                _log.Write(RsTags.Session, "Game started - " + Names.DisplayName + " " + Names.Version + " (the preloader part in BepInEx/patchers is missing: load failures only from BepInEx's list)");
             }
             else
             {
@@ -97,7 +93,6 @@ namespace RuneskaldPreloader.Guard
             // Every mod's Awake has run by now: the chainloader adds them all in one go before the first Start.
             try { BuildModList(); }
             catch (Exception e) { Logger.LogWarning("Mod list failed: " + e); }
-            _scanGiveUpAt = Time.realtimeSinceStartup + 600f;
             StartCoroutine(Tick());
         }
 
@@ -111,7 +106,6 @@ namespace RuneskaldPreloader.Guard
                 try { FirewallTick(); } catch (Exception e) { Logger.LogWarning("Firewall count failed: " + e.Message); }
                 try { ActivityTick(); } catch (Exception e) { Logger.LogWarning("Activity read failed: " + e.Message); }
                 try { LiveTick(); } catch (Exception e) { Logger.LogWarning("Live feed failed: " + e.Message); }
-                if (!_scanDone) { try { PickUpScan(); } catch (Exception e) { _scanDone = true; Logger.LogWarning("Scan result read failed: " + e.Message); } }
                 yield return wait;
             }
         }
@@ -352,6 +346,7 @@ namespace RuneskaldPreloader.Guard
                 }
                 if (_showActivity.Value) RunWalk("at the main menu");
                 AssetMenuWalk();
+                SaveReport(false);
             }
             if (stage == "In world" && (_showActivity.Value || _showAssets.Value)) OnWorldEntered();
             if (stage == "In world" || (stage == "Main menu" && before == "In world")) WriteSummary(stage);
@@ -394,6 +389,40 @@ namespace RuneskaldPreloader.Guard
                 _log.Dispose();
             }
             catch (Exception) { }
+            SaveReport(true);
+        }
+
+        // ---------- report ----------
+
+        /// <summary>
+        /// Brings this session's report up to date. It only reads files, so while the game runs it is done on a background
+        /// thread; at quit it is done at once, after the BepInEx log (written to disk every 2 s) is flushed.
+        /// </summary>
+        private void SaveReport(bool now)
+        {
+            if (!_saveReport.Value) return;
+            if (!now) { ThreadPool.QueueUserWorkItem(_ => WriteReport()); return; }
+            try
+            {
+                foreach (var listener in BepInEx.Logging.Logger.Listeners)
+                {
+                    var disk = listener as BepInEx.Logging.DiskLogListener;
+                    if (disk != null && disk.LogWriter != null) disk.LogWriter.Flush();
+                }
+            }
+            catch (Exception) { }
+            WriteReport();
+        }
+
+        private void WriteReport()
+        {
+            try
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                string path = Report.Write(Paths.BepInExRootPath, _sessionStart, null);
+                Logger.LogInfo("Report saved: " + Names.DataFolder + "/" + Path.GetFileName(path) + " (" + watch.ElapsedMilliseconds + " ms)");
+            }
+            catch (Exception e) { Logger.LogWarning("Report not saved: " + e.Message); }
         }
 
         // ---------- settings files ----------
@@ -442,39 +471,6 @@ namespace RuneskaldPreloader.Guard
                 _log.Write(RsTags.Cfg, owner + ": " + lines[i]);
             }
             if (unused > 0) Logger.LogInfo(file + ": " + unused + " settings that " + owner + " does not read (left from older versions)");
-        }
-
-        // ---------- scan result from the window ----------
-
-        private void PickUpScan()
-        {
-            if (!_scanMods.Value || Time.realtimeSinceStartup > _scanGiveUpAt) { _scanDone = true; return; }
-            string path = Path.Combine(Path.Combine(Paths.BepInExRootPath, Names.DataFolder), Names.ScanResultFile);
-            if (!File.Exists(path)) return;
-            string[] lines;
-            try { lines = File.ReadAllLines(path); } catch (IOException) { return; }
-            if (lines.Length == 0 || lines[0] != "pid=" + _pid) return; // still the last session's file
-            if (lines[lines.Length - 1] != "end") return; // being written
-            _scanDone = true;
-            var byFile = new Dictionary<string, ModState>(StringComparer.OrdinalIgnoreCase);
-            foreach (var m in _mods.Values) if (!string.IsNullOrEmpty(m.Location)) byFile[Path.GetFileName(m.Location)] = m;
-            int problems = 0;
-            foreach (string line in lines)
-            {
-                string[] parts = line.Split('\t');
-                if (parts.Length == 3 && parts[0] == "problem")
-                {
-                    problems++;
-                    ModState m;
-                    string who = byFile.TryGetValue(parts[1], out m) ? m.Name + " " + m.Version : parts[1];
-                    if (problems <= 20) _log.WriteOnce("scan:" + line, RsTags.Scan, who + ": " + parts[2]);
-                }
-                else if (parts.Length == 2 && parts[0] == "summary")
-                {
-                    _log.Write(RsTags.Scan, parts[1]);
-                }
-            }
-            if (problems > 20) _log.Write(RsTags.Scan, (problems - 20) + " more problems - press R in the window for the full report");
         }
     }
 }

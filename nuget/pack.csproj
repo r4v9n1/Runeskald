@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Packs R4V9N1.Runeskald from a finished release; it builds nothing.
-       dotnet pack nuget/pack.csproj -p:Version=1.2.2 -p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out -->
+       dotnet pack nuget/pack.csproj -p:Version=1.2.3 -p:LibDir="folder with Runeskald.dll, .xml and .pdb" -o out -->
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <DebugType>none</DebugType>

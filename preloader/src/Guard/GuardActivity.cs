@@ -154,6 +154,7 @@ namespace RuneskaldPreloader.Guard
                 string when = _worldVisits == 1 ? "in the world" : "in the world (visit " + _worldVisits + ")";
                 if (_showActivity.Value && !_activityBroken) RunWalk(when);
                 else { AssetWorldWalk(); WriteActivity(when, new List<PatchRecord>(), new SortedDictionary<string, string>(), new Dictionary<string, int>(), new List<HandlerRecord>(), new SortedDictionary<string, List<string>>()); }
+                SaveReport(false);
             }
             try { SyncTick(); } catch (Exception e) { _syncChecked = true; _syncConfigs = null; Logger.LogWarning("Synced settings read failed: " + e.Message); }
         }
