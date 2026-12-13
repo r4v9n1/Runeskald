@@ -35,6 +35,9 @@ namespace Runeskald.Tests
             Run("Token bucket burst and refill", TokenBucketWorks);
             Run("WireLimits.Validate rejects bad settings", LimitsValidate);
             Run("SemVer parsing and ordering", SemVerWorks);
+            Run("Stand-ins: names and addresses", StandInNames);
+            Run("Stand-ins: which file fits a type", StandInFiles);
+            Run("Stand-ins: messages", StandInMessages);
             Run("ModelRules: pink materials, placeholder note, networking", ModelRulesWork);
             Run("ModServices: ids, one provider per id, owner check", ServiceIdsAndProviders);
             Run("ModServices: missing reasons, versions, type mismatch without a cast", ServiceLookupReasons);
@@ -67,6 +70,9 @@ namespace Runeskald.Tests
             Run("Join report: reject text bytes are unchanged for 1.0.x clients", JoinRejectTextBytesUnchanged);
             Run("Hello ext round trip (offer and announce)", JoinExtRoundTrip);
             Run("Hello ext refuses bad input, skips unknown records", JoinExtBadInput);
+            Run("Join terms: round trip, size limit, skipped by older readers", JoinTermsRecord);
+            Run("Join terms: game version verdict and texts", JoinGameVersionRules);
+            Run("Join order: config first only for 1.3.0 clients; short refusal hides mod names", JoinOrderAndShortText);
             Run("Hello ext announce fits its 256 KiB channel or fails closed", JoinAnnounceFitsChannel);
             Run("Reject block round trip", JoinRejectBlockRoundTrip);
             Run("Reject block fits its byte budget", JoinRejectBlockBudget);
@@ -99,6 +105,10 @@ namespace Runeskald.Tests
             Run("Unaccepted clients reach only the handshake channels", PeerGateRules);
             Run("A name that is not loaded is not listed again on every lookup", LookupMissDoesNotRelist);
             Run("A destroyed entry is found again after assets change", LookupDestroyedEntryRelistsOnce);
+            Run("Translation sheets: quotes, separators, comments, bad rows", TranslationSheets);
+            Run("Translation YAML: flat words, quotes, blocks, and what is refused", TranslationYaml);
+            Run("Translation table: owners, conflicts, corrections, taking a mod out", TranslationOwners);
+            Run("Translation languages: nearest name, valid names, file formats", TranslationLanguageRules);
             Run("Translation resource names give a language or none, never an exception", TranslationResourceNames);
             Run("A synced file keeps the player's own value while server values are applied", ConfigSaveKeepsLocal);
             Run("Ownership: single player owns at once, no message", OwnSinglePlayer);

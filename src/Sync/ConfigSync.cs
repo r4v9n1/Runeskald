@@ -49,6 +49,11 @@ namespace Runeskald.Sync
         private static readonly HashSet<ModConfig> Dirty = new HashSet<ModConfig>();
         internal static bool Applying;
         private static bool _snapshotReceived; // client: the server's snapshot of this session arrived
+        private static bool _beforeWorld; // client: it was applied before the game built the world
+        private static readonly List<ConfigSnapshot> Held = new List<ConfigSnapshot>(); // client: arrived before this client's own join check
+        private static bool _holding;
+        private static readonly HashSet<NetPeer> SentFirst = new HashSet<NetPeer>(); // server: clients that got the config before PeerInfo
+        private static readonly List<string> Unusable = new List<string>(); // client: server configs that could not be applied, to show once
 
         /// <summary>Client: whether values are final now (see <see cref="ConfigReadiness.ClientReady"/>).</summary>
         private static bool ClientValuesFinal
@@ -96,6 +101,7 @@ namespace Runeskald.Sync
             var specs = new List<PatchSpec>
             {
                 PatchSpec.Of(typeof(ZNet), "RPC_PeerInfo", new[] { typeof(ZRpc), typeof(ZPackage) }, PatchKind.Postfix, typeof(ConfigSync), nameof(PeerInfoPostfix)),
+                PatchSpec.Of(typeof(ZNet), "SendPeerInfo", new[] { typeof(ZRpc), typeof(string) }, PatchKind.Prefix, typeof(ConfigSync), nameof(SendPeerInfoPrefix)),
                 PatchSpec.Of(typeof(ZNet), "OnDestroy", null, PatchKind.Postfix, typeof(ConfigSync), nameof(OnSessionEnd)),
                 // Server values live in memory only: any save of a synced mod's file writes the player's own values.
                 PatchSpec.Of(typeof(ConfigFile), "Save", Type.EmptyTypes, PatchKind.Prefix, typeof(ConfigSync), nameof(SavePrefix)),
@@ -104,6 +110,7 @@ namespace Runeskald.Sync
             };
             if (!Patches.Apply("Sync", specs)) return;
             Compat.ModCompat.ServerModsKnown += OnServerModsKnown;
+            RuneNet.PeerDisconnected += p => SentFirst.Remove(p);
         }
 
         // The synced mod whose file is being saved right now; null outside a save (and for files of unsynced mods).
@@ -128,7 +135,7 @@ namespace Runeskald.Sync
         internal static void OnSessionStarted()
         {
             Dirty.Clear();
-            _snapshotReceived = false;
+            ResetArrival();
             // WhenReady actions registered before the session (a mod's Awake) keep waiting for this session's Ready.
             foreach (var mc in new List<ModConfig>(Mods.Values)) mc.SessionStarted();
             if (!Session.IsServer) return;
@@ -148,16 +155,35 @@ namespace Runeskald.Sync
 
         internal static void OnLocalPlayerSpawned()
         {
+            ApplyHeld(); // normally done at the join check
+            ShowUnusable();
             // Last resort: a client whose server never sent values for a mod still gets Ready once its player is in the world.
             foreach (var mc in new List<ModConfig>(Mods.Values)) mc.MarkReady();
         }
 
-        /// <summary>Server: a client finished the game handshake; send it every synced value before its world loads.</summary>
+        /// <summary>
+        /// Server: the game accepted a client and is about to answer it. A 1.3.0 client gets every synced value before that
+        /// answer, so its world is built with the server's values from the start.
+        /// </summary>
+        private static void SendPeerInfoPrefix(ZNet __instance, ZRpc rpc)
+        {
+            if (!__instance.IsServer()) return;
+            try
+            {
+                NetPeer peer = RuneNet.Find(rpc);
+                if (peer == null || !peer.Peer.IsReady() || !JoinOrder.ConfigFirst(Compat.ModCompat.ClientRuneskaldVersion(peer))) return;
+                _snapshots.Send(peer, new ZPackage(WriteSnapshots(Mods.Values)), immediate: true);
+                SentFirst.Add(peer);
+            }
+            catch (Exception e) { Log.Error("Sending the config before the join answer failed; it is sent after it: " + e); }
+        }
+
+        /// <summary>Server: a client finished the game handshake; a client older than 1.3.0 gets every synced value now.</summary>
         private static void PeerInfoPostfix(ZNet __instance, ZRpc rpc)
         {
             if (!__instance.IsServer()) return;
             NetPeer peer = RuneNet.Find(rpc);
-            if (peer == null || !peer.Peer.IsReady()) return;
+            if (peer == null || !peer.Peer.IsReady() || SentFirst.Contains(peer)) return;
             // Always sent, empty too: it tells the client that every value the server syncs has arrived.
             _snapshots.Send(peer, new ZPackage(WriteSnapshots(Mods.Values)), immediate: true);
         }
@@ -209,15 +235,69 @@ namespace Runeskald.Sync
                 Log.Warn("Unreadable config from the server: " + error);
                 return;
             }
+            // Sent ahead of the game's answer: hold it until this client's own join check passed, so a refused join changes
+            // nothing. Without the join check module nothing would release it, so it applies at once.
+            if (!Compat.ModCompat.IsServerModsKnown && !Session.LocalPlayerHasSpawned && Patches.IsActive("Compat"))
+            {
+                Held.AddRange(snapshots);
+                _holding = true;
+                return;
+            }
+            Apply(snapshots);
+        }
+
+        /// <summary>Client: applies the config held since before the join check (nothing when none is held). Never throws.</summary>
+        internal static void ApplyHeld()
+        {
+            if (!_holding) return;
+            _holding = false;
+            var held = new List<ConfigSnapshot>(Held);
+            Held.Clear();
+            try
+            {
+                _beforeWorld = !Session.LocalPlayerHasSpawned;
+                Apply(held);
+                Log.Info("The server's config (" + held.Count + " mods) is in force" + (_beforeWorld ? " before the world is built." : "."));
+            }
+            catch (Exception e) { Log.Error("Applying the server's config failed: " + e); }
+        }
+
+        private static void Apply(List<ConfigSnapshot> snapshots)
+        {
             foreach (var s in snapshots)
             {
                 ModConfig mc;
-                if (Mods.TryGetValue(s.ModGuid, out mc)) mc.ApplyServer(s);
+                if (!Mods.TryGetValue(s.ModGuid, out mc)) continue;
+                string problem = mc.ApplyServer(s);
+                if (problem == null) continue;
+                Log.Warn(problem + " All current values of this mod stay in force.");
+                Unusable.Add(problem);
             }
+            if (Session.LocalPlayerHasSpawned) ShowUnusable();
             if (_snapshotReceived) return;
             // The first snapshot carries every synced mod of the server: a mod not in it keeps its local values.
             _snapshotReceived = true;
             foreach (var mc in new List<ModConfig>(Mods.Values)) mc.MarkReady();
+        }
+
+        /// <summary>Client: tells the player which mods do not follow the server's config, and why.</summary>
+        private static void ShowUnusable()
+        {
+            if (Unusable.Count == 0) return;
+            UI.GameMessages.Center((Unusable.Count == 1 ? "The server's config of 1 mod" : "The server's config of " + Unusable.Count + " mods")
+                + " cannot be used here. Details: console (F5) and log.");
+            foreach (var line in Unusable) UI.GameMessages.Console("Runeskald: " + line + " Install the server's version of this mod.");
+            Unusable.Clear();
+        }
+
+        private static void ResetArrival()
+        {
+            _snapshotReceived = false;
+            _beforeWorld = false;
+            _holding = false;
+            Held.Clear();
+            SentFirst.Clear();
+            Unusable.Clear();
         }
 
         private static void OnEdit(NetPeer from, ZPackage pkg)
@@ -337,6 +417,8 @@ namespace Runeskald.Sync
         internal static void DescribeForReport(ReportDocument d)
         {
             d.Line("Synced configs", Order.Count);
+            if (Session.IsClient)
+                d.Line("Server config", !_snapshotReceived ? "none received" : _beforeWorld ? "in force before the world was built" : "in force after the join");
             foreach (var mc in new List<ModConfig>(Order))
             {
                 d.Line("  " + mc.Id + ": ready " + mc.IsReady + ", server values " + mc.UsingServerValues + ", locked " + mc.IsLocked + ", entries " + mc.Count);
@@ -356,7 +438,7 @@ namespace Runeskald.Sync
         {
             Edits.Reset(ConfigEditResult.Ended);
             Dirty.Clear();
-            _snapshotReceived = false;
+            ResetArrival();
             // A copy: restoring a value runs every SettingChanged handler, and another mod's handler may add a ModConfig.
             foreach (var mc in new List<ModConfig>(Mods.Values)) { mc.RestoreLocal(); mc.SessionEnded(); }
         }
@@ -500,7 +582,8 @@ namespace Runeskald.Sync
             return s;
         }
 
-        internal void ApplyServer(ConfigSnapshot s)
+        /// <summary>Client: puts the server's values in force; returns null, or why none of them could be used.</summary>
+        internal string ApplyServer(ConfigSnapshot s)
         {
             // Validate every value first; apply nothing if any is bad, so a client never runs a half-synced setup.
             var parsed = new List<KeyValuePair<Item, object>>();
@@ -512,11 +595,7 @@ namespace Runeskald.Sync
                     SyncedValueBase sv;
                     if (!_values.TryGetValue(v.Key, out sv)) continue;
                     object pv;
-                    if (!sv.TryParse(v.Value, out pv))
-                    {
-                        Log.Warn(Id + ": server value of synced value '" + v.Key + "' is not a " + sv.ValueType.Name + "; keeping all current values.");
-                        return;
-                    }
+                    if (!sv.TryParse(v.Value, out pv)) return Id + ": the server's synced value '" + v.Key + "' is not a " + sv.ValueType.Name + ".";
                     parsedValues.Add(new KeyValuePair<SyncedValueBase, object>(sv, pv));
                     continue;
                 }
@@ -524,17 +603,10 @@ namespace Runeskald.Sync
                 if (!_items.TryGetValue(new ConfigDefinition(v.Section, v.Key), out it)) continue; // the server's newer mod version may have more entries
                 object value;
                 try { value = TomlTypeConverter.ConvertToValue(v.Value, it.Entry.SettingType); }
-                catch (Exception e)
-                {
-                    Log.Warn(Id + ": server value of " + v.Section + "/" + v.Key + " is not a " + it.Entry.SettingType.Name + " (" + e.Message + "); keeping all current values.");
-                    return;
-                }
+                catch (Exception e) { return Id + ": the server's value of " + v.Section + "/" + v.Key + " is not a " + it.Entry.SettingType.Name + " (" + e.Message + ")."; }
                 var acceptable = it.Entry.Description != null ? it.Entry.Description.AcceptableValues : null;
                 if (acceptable != null && !acceptable.IsValid(value))
-                {
-                    Log.Warn(Id + ": server value '" + v.Value + "' of " + v.Section + "/" + v.Key + " is outside its allowed range; keeping all current values.");
-                    return;
-                }
+                    return Id + ": the server's value '" + v.Value + "' of " + v.Section + "/" + v.Key + " is outside the range your version allows.";
                 parsed.Add(new KeyValuePair<Item, object>(it, value));
             }
 
@@ -564,6 +636,7 @@ namespace Runeskald.Sync
             foreach (var kv in parsedValues) kv.Key.ApplyServer(kv.Value);
             SafeEvents.Invoke(Synchronized, first, "ModConfig.Synchronized(" + Id + ")");
             MarkReady();
+            return null;
         }
 
         /// <summary>Server: applies an admin's edit; returns the verdict and the value in force afterwards.</summary>

@@ -35,6 +35,8 @@ namespace Runeskald.Pure
         public bool ContentNamesTruncated;
         /// <summary>The server's content policy (record 4).</summary>
         public ContentMismatchPolicy? Policy;
+        /// <summary>The client's game version (record 5, client to server only, from Runeskald 1.3.0; older readers skip it).</summary>
+        internal JoinTerms Terms;
     }
 
     /// <summary>Bounded reader and writer for <see cref="HelloExt"/>. Unknown records are skipped; anything broken is refused.</summary>
@@ -46,7 +48,8 @@ namespace Runeskald.Pure
         public const int MaxContentNames = 8192;
         private const int MaxRecords = 16;
         private const byte Version = 1;
-        private const ushort TagHashes = 1, TagPackageIds = 2, TagNames = 3, TagPolicy = 4;
+        private const ushort TagHashes = 1, TagPackageIds = 2, TagNames = 3, TagPolicy = 4, TagTerms = 5;
+        private const int MaxGameVersionBytes = 64;
         private const int RecordHeader = 6;          // ushort tag + int32 length
         private const int NamesHeader = RecordHeader + 1 + 4;
 
@@ -105,6 +108,12 @@ namespace Runeskald.Pure
                     byte p = (byte)ext.Policy.Value;
                     records.Add(new KeyValuePair<ushort, byte[]>(TagPolicy, new[] { p }));
                 }
+                if (ext.Terms != null)
+                    records.Add(new KeyValuePair<ushort, byte[]>(TagTerms, Build(w =>
+                    {
+                        HelloCodec.WriteString(w, Utf8.Cut(ext.Terms.GameVersion, MaxGameVersionBytes));
+                        w.Write(ext.Terms.NetworkVersion);
+                    })));
 
                 int fixedSize = 4 + 2;
                 foreach (var r in records) fixedSize += RecordHeader + r.Value.Length;
@@ -171,7 +180,7 @@ namespace Runeskald.Pure
                         long remaining = r.BaseStream.Length - r.BaseStream.Position;
                         if (length < 0 || length > remaining) { error = "record " + tag + " length " + length + " past the end"; return false; }
                         byte[] payload = r.ReadBytes(length);
-                        if (tag < TagHashes || tag > TagPolicy) continue; // a newer record: skipped
+                        if (tag < TagHashes || tag > TagTerms) continue; // a newer record: skipped
                         if (!seen.Add(tag)) { error = "duplicate record " + tag; return false; }
                         if (!ReadRecord(tag, payload, e, out error)) return false;
                     }
@@ -248,6 +257,13 @@ namespace Runeskald.Pure
                         byte p = r.ReadByte();
                         if (p > (byte)ContentMismatchPolicy.Refuse) { error = "unknown content policy " + p; return false; }
                         e.Policy = (ContentMismatchPolicy)p;
+                        break;
+                    }
+                    case TagTerms:
+                    {
+                        string game = HelloCodec.ReadString(r);
+                        if (Encoding.UTF8.GetByteCount(game) > MaxGameVersionBytes) { error = "game version over " + MaxGameVersionBytes + " bytes"; return false; }
+                        e.Terms = new JoinTerms { GameVersion = game, NetworkVersion = r.ReadUInt32() };
                         break;
                     }
                 }
@@ -367,7 +383,7 @@ namespace Runeskald.Pure
             {
                 HelloCodec.WriteString(w, Utf8.Cut(p.Guid, HelloCodec.MaxStringBytes));
                 HelloCodec.WriteString(w, Utf8.Cut(p.ModName, HelloCodec.MaxStringBytes));
-                w.Write((byte)((int)p.Action <= (int)ProblemAction.ContentDiffers && (int)p.Action >= 0 ? (int)p.Action : 0));
+                w.Write((byte)((int)p.Action <= (int)ProblemAction.GameVersion && (int)p.Action >= 0 ? (int)p.Action : 0));
                 w.Write((byte)((p.Needed.HasValue ? 1 : 0) | (p.Installed.HasValue ? 2 : 0)));
                 if (p.Needed.HasValue) WriteVersion(w, p.Needed.Value);
                 if (p.Installed.HasValue) WriteVersion(w, p.Installed.Value);
@@ -397,7 +413,7 @@ namespace Runeskald.Pure
                         string guid = HelloCodec.ReadString(r);
                         string modName = HelloCodec.ReadString(r);
                         byte action = r.ReadByte();
-                        if (action > (byte)ProblemAction.ContentDiffers) { error = "unknown action " + action; return false; }
+                        if (action > (byte)ProblemAction.GameVersion) { error = "unknown action " + action; return false; }
                         byte has = r.ReadByte();
                         if (has > 3) { error = "bad version flags"; return false; }
                         SemVer? needed = null, installed = null;

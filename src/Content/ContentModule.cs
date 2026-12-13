@@ -104,6 +104,8 @@ namespace Runeskald.Content
 
         private static void ScenePostfix(ZNetScene __instance)
         {
+            try { Assets.GameAssets.WorldReady(false); }
+            catch (Exception e) { Log.Error("Filling game assets failed: " + e); }
             try { Conversions.InjectInto(__instance); }
             catch (Exception e) { Log.Error("Adding station conversions failed: " + e); }
             SafeEvents.Invoke(SceneReady, __instance, "ContentModule.SceneReady");

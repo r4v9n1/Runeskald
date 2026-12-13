@@ -13,9 +13,9 @@ namespace Runeskald.Core
             ModCommands.Add(new CommandDef
             {
                 Name = "runeskald",
-                Description = "Runeskald status: session, modules and registered content; \"runeskald report [local]\" writes the support report",
+                Description = "Runeskald status: session, modules and registered content; \"runeskald report [local]\" writes the support report, \"runeskald translations [reload]\" shows and reads translations, \"runeskald assets <prefab>\" lists a prefab's meshes, materials, icons and sounds",
                 Run = Run,
-                Options = () => new List<string> { "modules", "mods", "state", "report" },
+                Options = () => new List<string> { "modules", "mods", "state", "translations", "assets", "report" },
             });
         }
 
@@ -28,6 +28,13 @@ namespace Runeskald.Core
                 RuneskaldReport.Create(!local, c.Reply, (text, message) => c.Reply(message));
                 return;
             }
+            if (what == "assets")
+            {
+                if (string.IsNullOrEmpty(c.Arg(1))) c.Reply("Usage: runeskald assets <prefab>, for example: runeskald assets SwordIron");
+                else foreach (string line in Assets.GameAssets.Describe(c.Arg(1))) c.Reply(line);
+                return;
+            }
+            if (what == "translations") { Localization.Translations.Command(c.Arg(1) == "reload", c.Reply); return; }
             c.Reply("Runeskald " + RuneskaldPlugin.Version + " - session: " + Session.Kind + (Session.IsActive ? "" : " (not in a game)")
                 + ", admin: " + (Session.LocalIsAdmin ? "yes" : "no"));
             if (what == "" || what == "modules")

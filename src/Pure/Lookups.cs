@@ -25,6 +25,9 @@ namespace Runeskald.Pure
             _alive = alive ?? (x => x != null);
         }
 
+        /// <summary>The names of the last listing (none before the first).</summary>
+        public IEnumerable<string> Names { get { return _index != null ? (IEnumerable<string>)_index.Keys : new string[0]; } }
+
         /// <summary>New things may exist now (a world table was built, assets were loaded): the next miss lists again.</summary>
         public void Invalidate() { _fresh = false; }
 
@@ -57,13 +60,14 @@ namespace Runeskald.Pure
         private const string Marker = ".Translations.";
 
         /// <summary>
-        /// The language of an embedded resource named *.Translations.&lt;Language&gt;.json (also with more parts after the
+        /// The language of an embedded resource named *.Translations.&lt;Language&gt;.json or .yaml (also with more parts after the
         /// language, as *.Translations.&lt;Language&gt;.words.json), or null when the name holds no language.
         /// </summary>
         public static string LanguageFromResource(string resourceName)
         {
             if (string.IsNullOrEmpty(resourceName)) return null;
-            if (!resourceName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return null;
+            var format = TranslationFormats.Of(resourceName);
+            if (format != TranslationFormats.Format.Json && format != TranslationFormats.Format.Yaml) return null; // a sheet names its languages itself
             int at = resourceName.IndexOf(Marker, StringComparison.OrdinalIgnoreCase);
             if (at < 0) return null;
             string rest = resourceName.Substring(at + Marker.Length);

@@ -15,6 +15,7 @@ namespace Runeskald.Pure
         internal static string Material(string where, string material, string shader, bool supported)
         {
             if (material == null) return null; // an empty slot is often filled by the game's own code (ragdolls): not reported
+            if (StandInRules.IsStandIn(material) || StandInRules.IsStandIn(shader)) return null; // filled with the game's own when the prefab is added
             string m = where + ": material '" + material + "' ";
             if (shader == null) return m + "has no shader and will draw pink (is its shader in another asset bundle that is not loaded?)";
             if (shader == ErrorShader) return m + "will draw pink: its shader was not found when the bundle loaded (put the shader in the same bundle, or load the bundle that holds it first)";

@@ -51,6 +51,11 @@ namespace Runeskald.Net
         /// <summary>A connection is known (before the game handshake finished; Uid may still be 0).</summary>
         public static event Action<NetPeer> PeerConnected;
         public static event Action<NetPeer> PeerDisconnected;
+        /// <summary>
+        /// Runeskald's own: a connection was opened, before the game says its first word on it. On a client, what is sent here
+        /// reaches the server before the game's ServerHandshake, so the server can answer that with the client's mods in hand.
+        /// </summary>
+        internal static event Action<NetPeer> PeerOpened;
 
         public static IEnumerable<NetPeer> Peers { get { return PeersByRpc.Values; } }
 
@@ -102,6 +107,7 @@ namespace Runeskald.Net
             Limits.Validate();
             var specs = new List<PatchSpec>
             {
+                PatchSpec.Of(typeof(ZNet), "OnNewConnection", new[] { typeof(ZNetPeer) }, PatchKind.Prefix, typeof(RuneNet), nameof(OnNewConnectionPrefix), HarmonyLib.Priority.First),
                 PatchSpec.Of(typeof(ZNet), "OnNewConnection", new[] { typeof(ZNetPeer) }, PatchKind.Postfix, typeof(RuneNet), nameof(OnNewConnectionPostfix)),
                 PatchSpec.Of(typeof(ZNet), "Disconnect", new[] { typeof(ZNetPeer) }, PatchKind.Prefix, typeof(RuneNet), nameof(DisconnectPrefix)),
                 PatchSpec.Of(typeof(ZNet), "OnDestroy", null, PatchKind.Postfix, typeof(RuneNet), nameof(ZNetDestroyPostfix)),
@@ -109,15 +115,24 @@ namespace Runeskald.Net
             Patches.Apply("Net", specs);
         }
 
+        private static void OnNewConnectionPrefix(ZNetPeer peer) { Open(peer); }
+
         private static void OnNewConnectionPostfix(ZNetPeer peer)
         {
-            if (peer == null || peer.m_rpc == null) return;
+            var np = Find(peer) ?? Open(peer);
+            if (np != null) SafeEvents.Invoke(PeerConnected, np, "RuneNet.PeerConnected");
+        }
+
+        private static NetPeer Open(ZNetPeer peer)
+        {
+            if (peer == null || peer.m_rpc == null) return null;
             var np = new NetPeer(peer, Limits, NetPeer.Now);
             np.ConnectOrder = ++_connectCounter;
             np.Reassembler.Admit = (channel, flags, sent, original) => AdmitMessage(np, channel, flags, sent, original);
             PeersByRpc[peer.m_rpc] = np;
             peer.m_rpc.Register<ZPackage>(RpcName, OnRpc);
-            SafeEvents.Invoke(PeerConnected, np, "RuneNet.PeerConnected");
+            SafeEvents.Invoke(PeerOpened, np, "RuneNet.PeerOpened");
+            return np;
         }
 
         private static void DisconnectPrefix(ZNetPeer peer)

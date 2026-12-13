@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.2.3**
+Current release: **1.4.0**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -68,7 +68,7 @@ editor the API help, and `Runeskald.pdb` gives line numbers in error traces when
 Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.2.3" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.4.0" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own

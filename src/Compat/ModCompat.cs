@@ -57,6 +57,8 @@ namespace Runeskald.Compat
         private static readonly Dictionary<NetPeer, Hello> ClientHellos = new Dictionary<NetPeer, Hello>();
         private static readonly Dictionary<NetPeer, HelloExt> ClientExts = new Dictionary<NetPeer, HelloExt>();
         private static readonly Dictionary<NetPeer, ContentState> ClientContents = new Dictionary<NetPeer, ContentState>();
+        private static readonly Dictionary<NetPeer, ContentVerdict> AdmittedContents = new Dictionary<NetPeer, ContentVerdict>();
+        private static JoinTerms _localTerms;
         private static Hello _serverHello;
         private static HelloExt _serverExt;
         private static bool _serverKnown;
@@ -64,6 +66,7 @@ namespace Runeskald.Compat
         private static List<CompatibilityProblem> _lastRefusal = new List<CompatibilityProblem>();
         private static string _lastRefusalText;
         private static ConfigEntry<ContentMismatchPolicy> _contentPolicy;
+        private static ConfigEntry<RefusalDetail> _refusalReasons;
         private static ContentMismatchPolicy _contentPolicyFallback = ContentMismatchPolicy.Warn;
         private static ContentState _serverContent = ContentState.Unknown;
         private static string _contentMessage;
@@ -147,8 +150,8 @@ namespace Runeskald.Compat
             _reject = RuneNet.Register(RejectChannel, OnReject, new ChannelOptions { Direction = ChannelDirection.ServerToClient, MaxMessageBytes = RejectChannelBytes, Handshake = true });
             // Content report: a server Offer and each side's Announce, both before the game accepts the client.
             _ext = RuneNet.Register(ExtChannel, OnExt, new ChannelOptions { MaxMessageBytes = ExtChannelBytes, Handshake = true });
-            RuneNet.PeerConnected += OnPeerConnected;
-            RuneNet.PeerDisconnected += p => { ClientHellos.Remove(p); ClientExts.Remove(p); ClientContents.Remove(p); };
+            RuneNet.PeerOpened += OnPeerOpened;
+            RuneNet.PeerDisconnected += p => { ClientHellos.Remove(p); ClientExts.Remove(p); ClientContents.Remove(p); AdmittedContents.Remove(p); };
             Session.LocalPlayerSpawned += ShowContentMessage;
             BindConfig();
 
@@ -158,6 +161,11 @@ namespace Runeskald.Compat
                 // Runeskald's join check runs first, also when Jotunn is installed (both use the first priority).
                 PatchSpec.Of(typeof(ZNet), "RPC_PeerInfo", new[] { typeof(ZRpc), typeof(ZPackage) }, PatchKind.Prefix, typeof(ModCompat), nameof(PeerInfoPrefix), HarmonyLib.Priority.First)
                     .RunsBefore(JotunnInterop.Guid),
+                // The client's first message: a refusal here comes before the game asks for the password.
+                PatchSpec.Of(typeof(ZNet), "RPC_ServerHandshake", new[] { typeof(ZRpc), typeof(string) }, PatchKind.Prefix, typeof(ModCompat), nameof(ServerHandshakePrefix), HarmonyLib.Priority.First)
+                    .RunsBefore(JotunnInterop.Guid),
+                // The server's answer to an accepted client (ban list, password and player count passed): the first moment it may know our mods.
+                PatchSpec.Of(typeof(ZNet), "SendPeerInfo", new[] { typeof(ZRpc), typeof(string) }, PatchKind.Prefix, typeof(ModCompat), nameof(SendPeerInfoPrefix), HarmonyLib.Priority.First),
                 PatchSpec.Of(typeof(FejdStartup), "ShowConnectError", new[] { typeof(ZNet.ConnectionStatus) }, PatchKind.Postfix, typeof(ModCompat), nameof(ShowConnectErrorPostfix)),
                 // After Jotunn's own postfix, which hides the game's panel for its window: Runeskald's list comes first.
                 PatchSpec.Of(typeof(FejdStartup), "ShowConnectError", new[] { typeof(ZNet.ConnectionStatus) }, PatchKind.Postfix, typeof(ModCompat), nameof(ShowConnectErrorAfterJotunn), HarmonyLib.Priority.Last)
@@ -179,6 +187,13 @@ namespace Runeskald.Compat
                     "Only enable when all content mods register their content unconditionally at startup.");
             }
             catch (Exception e) { Log.Error("Config [Join] ContentMismatch could not be read; Warn is used: " + e.Message); }
+            try
+            {
+                _refusalReasons = plugin.Config.Bind("Join", "RefusalReasons", RefusalDetail.Full,
+                    "What a refused player is told. Full: every mod to install, change or remove, with download links (also to someone who does not know the password). " +
+                    "Short: only how many mods do not match. This server's log always has the full list.");
+            }
+            catch (Exception e) { Log.Error("Config [Join] RefusalReasons could not be read; Full is used: " + e.Message); }
         }
 
         /// <summary>
@@ -353,7 +368,7 @@ namespace Runeskald.Compat
             return new ZPackage(HelloCodec.Write(hello));
         }
 
-        private static void OnPeerConnected(NetPeer peer)
+        private static void OnPeerOpened(NetPeer peer)
         {
             if (!peer.IsServer)
             {
@@ -366,7 +381,32 @@ namespace Runeskald.Compat
             _lastRefusal = new List<CompatibilityProblem>();
             _lastRefusalText = null;
             _serverExt = null;
-            _hello.Send(peer, HelloPackage(), immediate: true); // client: announce before the game sends PeerInfo
+            // Client: the mods and the content report go out before the game's ServerHandshake, so a server with Runeskald 1.3.0
+            // answers with its verdict instead of the password question. Older servers read the same messages at PeerInfo.
+            _hello.Send(peer, HelloPackage(), immediate: true);
+            SendExt(peer, ClientReport(), "content report");
+        }
+
+        /// <summary>The client's report: content fingerprints, package ids and the game version.</summary>
+        private static HelloExt ClientReport()
+        {
+            return new HelloExt { Kind = HelloExtKind.Announce, Content = ContentRegistry.Hashes(), PackageIds = LocalPackageIds(), Terms = LocalTerms() };
+        }
+
+        /// <summary>This game's version, or null when the game no longer names its network version (the join is then judged at PeerInfo only).</summary>
+        private static JoinTerms LocalTerms()
+        {
+            if (_localTerms != null) return _localTerms;
+            try
+            {
+                // Read at run time: as a constant it would be copied into this DLL and stay behind when the game updates.
+                var field = typeof(global::Version).GetField("c_networkVersion", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (field == null) throw new MissingFieldException("Version", "c_networkVersion");
+                object network = field.IsLiteral ? field.GetRawConstantValue() : field.GetValue(null);
+                _localTerms = new JoinTerms { GameVersion = global::Version.CurrentVersion.ToString(), NetworkVersion = Convert.ToUInt32(network) };
+            }
+            catch (Exception e) { Log.WarnOnce("game-version", "The game's network version could not be read; joins are checked after the password: " + e.Message); }
+            return _localTerms;
         }
 
         /// <summary>Sends a content report within the channel limit; never throws (an oversized report is logged and not sent).</summary>
@@ -410,7 +450,7 @@ namespace Runeskald.Compat
                 if (ext.Kind == HelloExtKind.Offer)
                 {
                     // Client: answer at once, so the report reaches the server before this client's PeerInfo.
-                    SendExt(from, new HelloExt { Kind = HelloExtKind.Announce, Content = ContentRegistry.Hashes(), PackageIds = LocalPackageIds() }, "content report");
+                    SendExt(from, ClientReport(), "content report");
                     return;
                 }
                 _serverExt = ext;
@@ -479,15 +519,41 @@ namespace Runeskald.Compat
 
         private static bool PeerInfoPrefix(ZNet __instance, ZRpc rpc)
         {
+            bool join = true;
             try
             {
                 NetPeer peer = RuneNet.Find(rpc);
                 if (peer == null) return true;
-                return __instance.IsServer() ? ServerCheck(peer, rpc) : ClientCheck();
+                join = __instance.IsServer() ? ServerCheck(peer, rpc) : ClientCheck();
+            }
+            catch (Exception e) { Log.Error("Handshake check failed, letting the game decide: " + e); }
+            // Client, join allowed: the server's config came first; it applies here, after ServerModsKnown and before the game builds the world.
+            if (join && !__instance.IsServer()) Sync.ConfigSync.ApplyHeld();
+            return join;
+        }
+
+        /// <summary>
+        /// Server, at the client's first message: refuses a join that cannot work before the game asks for the password. A client
+        /// without Runeskald 1.3.0 (no hello yet, or no game version in its report) is judged at PeerInfo, as before.
+        /// </summary>
+        private static bool ServerHandshakePrefix(ZNet __instance, ZRpc rpc)
+        {
+            try
+            {
+                NetPeer peer = RuneNet.Find(rpc);
+                if (peer == null || !__instance.IsServer()) return true;
+                Hello hello;
+                HelloExt ext;
+                if (!ClientHellos.TryGetValue(peer, out hello) || !ClientExts.TryGetValue(peer, out ext) || ext.Terms == null) return true;
+                ContentVerdict content;
+                var problems = Judge(peer, hello, ext, out content);
+                var game = JoinOrder.GameProblem(LocalTerms(), ext.Terms);
+                if (game != null) problems.Insert(0, game);
+                return problems.Count == 0 || Refuse(peer, rpc, problems, true, true, content, "before the password");
             }
             catch (Exception e)
             {
-                Log.Error("Handshake check failed, letting the game decide: " + e);
+                Log.Error("Early join check failed; the join is checked again at PeerInfo: " + e);
                 return true;
             }
         }
@@ -498,6 +564,41 @@ namespace Runeskald.Compat
             ClientHellos.TryGetValue(peer, out clientHello);
             HelloExt clientExt;
             ClientExts.TryGetValue(peer, out clientExt);
+            ContentVerdict content;
+            var problems = Judge(peer, clientHello, clientExt, out content);
+            if (problems.Count > 0) return Refuse(peer, rpc, problems, clientHello != null, clientExt != null, content, "at the join check");
+            AdmittedContents[peer] = content; // reported once the game's own checks (ban list, password) passed too
+            return true;
+        }
+
+        /// <summary>
+        /// Server: the game accepted the client. Our mods and the content report go out right before the game's PeerInfo answer,
+        /// so the client has them when it runs its own check, and nobody gets them without the password.
+        /// </summary>
+        private static void SendPeerInfoPrefix(ZNet __instance, ZRpc rpc)
+        {
+            if (!__instance.IsServer()) return;
+            try
+            {
+                NetPeer peer = RuneNet.Find(rpc);
+                if (peer == null) return;
+                ContentVerdict content;
+                AdmittedContents.TryGetValue(peer, out content);
+                AdmittedContents.Remove(peer);
+                Hello hello;
+                ClientHellos.TryGetValue(peer, out hello);
+                HelloExt ext;
+                ClientExts.TryGetValue(peer, out ext);
+                _hello.Send(peer, HelloPackage(), immediate: true);
+                AdmitContent(peer, hello, ext, content);
+            }
+            catch (Exception e) { Log.Error("Announcing this server's mods to a client failed (the join stands): " + e); }
+        }
+
+        /// <summary>Server: the reasons this client cannot join; empty when it can. Changes nothing but the client mods' package ids.</summary>
+        private static List<CompatibilityProblem> Judge(NetPeer peer, Hello clientHello, HelloExt clientExt, out ContentVerdict content)
+        {
+            content = null;
             if (clientHello != null && clientExt != null && clientExt.PackageIds != null)
             {
                 string id;
@@ -509,7 +610,6 @@ namespace Runeskald.Compat
             else
                 problems = Compatibility.Evaluate(LocalMods, clientHello != null ? clientHello.Mods : new List<ModInfo>());
 
-            ContentVerdict content = null;
             if (problems.Count == 0)
             {
                 // Its own try: under Refuse a failing check refuses (fail closed) instead of falling through to an admission.
@@ -525,16 +625,9 @@ namespace Runeskald.Compat
                     Log.Error("Content check of " + peer + " failed: " + e);
                     content = policy == ContentMismatchPolicy.Refuse ? ContentCheck.Failed(e.Message) : null;
                 }
-                if (content != null && content.Refuse) problems = content.Problems;
+                if (content != null && content.Refuse) problems = new List<CompatibilityProblem>(content.Problems);
             }
-
-            if (problems.Count == 0)
-            {
-                _hello.Send(peer, HelloPackage(), immediate: true); // reaches the client before the game's PeerInfo reply
-                AdmitContent(peer, clientHello, clientExt, content);
-                return true;
-            }
-            return Refuse(peer, rpc, problems, clientHello != null, clientExt != null, content);
+            return problems;
         }
 
         /// <summary>Server, join allowed: logs the content state, tells mods, and sends a 1.1+ client the server's report.</summary>
@@ -573,6 +666,24 @@ namespace Runeskald.Compat
         private static HelloExt ServerAnnounce(ICollection<string> differingOwners)
         {
             var ext = new HelloExt { Kind = HelloExtKind.Announce, Content = ContentRegistry.Hashes(), PackageIds = LocalPackageIds(), Policy = ContentPolicy };
+            AddContentNames(ext, differingOwners);
+            return ext;
+        }
+
+        /// <summary>
+        /// What a refused client gets: the content names of the mods that differ, nothing about the server's other mods (each
+        /// problem carries its own package id). Null when no content differs.
+        /// </summary>
+        private static HelloExt RefusalReport(ICollection<string> differingOwners)
+        {
+            if (differingOwners == null || differingOwners.Count == 0) return null;
+            var ext = new HelloExt { Kind = HelloExtKind.Announce, Policy = ContentPolicy };
+            AddContentNames(ext, differingOwners);
+            return ext;
+        }
+
+        private static void AddContentNames(HelloExt ext, ICollection<string> differingOwners)
+        {
             if (differingOwners != null && differingOwners.Count > 0)
             {
                 var owners = new HashSet<string>(differingOwners, StringComparer.Ordinal);
@@ -584,26 +695,30 @@ namespace Runeskald.Compat
                     ext.ContentNames.Add(e);
                 }
             }
-            return ext;
         }
 
         /// <summary>
         /// Server: refuses a join. The game's Error always goes out and the join is always refused, whatever building or sending
         /// the reasons does; the reasons only reach a client that sent a hello, the structured list only one that sent a report.
         /// </summary>
-        private static bool Refuse(NetPeer peer, ZRpc rpc, List<CompatibilityProblem> problems, bool sentHello, bool sentExt, ContentVerdict content)
+        private static bool Refuse(NetPeer peer, ZRpc rpc, List<CompatibilityProblem> problems, bool sentHello, bool sentExt, ContentVerdict content, string when)
         {
             try
             {
                 string text = JoinReport.RejectText(problems);
-                Log.Warn("Refused " + peer + ": " + text.Replace("\n", " "));
+                Log.Warn("Refused " + peer + " " + when + ": " + text.Replace("\n", " "));
+                if (_refusalReasons != null && _refusalReasons.Value == RefusalDetail.Short)
+                {
+                    text = JoinOrder.ShortText(problems);
+                    sentExt = false; // no list
+                }
                 if (sentHello)
                 {
                     var p = new ZPackage();
                     p.Write(text);
                     if (sentExt)
                     {
-                        var block = new RejectBlock { Problems = problems, Ext = ServerAnnounce(content != null ? content.DifferingOwners : null) };
+                        var block = new RejectBlock { Problems = problems, Ext = RefusalReport(content != null ? content.DifferingOwners : null) };
                         byte[] bytes = RejectCodec.Write(block, RejectCodec.BudgetFor(text, RejectChannelBytes));
                         if (bytes != null) p.Write(bytes);
                         else Log.Error("The refusal list for " + peer + " did not fit its message; only the text is sent.");
@@ -780,6 +895,7 @@ namespace Runeskald.Compat
             ClientHellos.Clear();
             ClientExts.Clear();
             ClientContents.Clear();
+            AdmittedContents.Clear();
             _serverHello = null;
             _serverExt = null;
             _serverKnown = false;

@@ -14,7 +14,7 @@ namespace Runeskald.Pure
 
         private static readonly ProblemAction[] GroupOrder =
         {
-            ProblemAction.Install, ProblemAction.ChangeVersion, ProblemAction.Update, ProblemAction.Remove,
+            ProblemAction.GameVersion, ProblemAction.Install, ProblemAction.ChangeVersion, ProblemAction.Update, ProblemAction.Remove,
             ProblemAction.ServerUpdate, ProblemAction.ContentDiffers, ProblemAction.Other,
         };
 
@@ -102,6 +102,7 @@ namespace Runeskald.Pure
         {
             switch (a)
             {
+                case ProblemAction.GameVersion: return "VALHEIM VERSION";
                 case ProblemAction.Install: return "INSTALL";
                 case ProblemAction.ChangeVersion: return "CHANGE VERSION";
                 case ProblemAction.Update: return "UPDATE";

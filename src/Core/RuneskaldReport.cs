@@ -155,6 +155,7 @@ namespace Runeskald.Core
             Step(d, "Mods", ModsPart);
             Step(d, "Patch modules", x => x.Line(Patches.Report()));
             Step(d, "Config sync", ConfigSync.DescribeForReport);
+            Step(d, "Game assets", Assets.GameAssets.DescribeForReport);
             Step(d, "Net", NetPart);
             Step(d, "Ownership", OwnershipPart);
             Step(d, "Recent warnings", x =>

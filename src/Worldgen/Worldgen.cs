@@ -146,6 +146,8 @@ namespace Runeskald.Worldgen
 
         private static void SetupLocationsPostfix(ZoneSystem __instance)
         {
+            try { Assets.GameAssets.WorldReady(true); } // the world's tables and locations are there: what is missing now is reported
+            catch (Exception e) { Log.Error("Filling game assets failed: " + e); }
             try
             {
                 foreach (var e in Edits) Apply(__instance, e);

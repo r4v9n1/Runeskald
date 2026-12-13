@@ -1,5 +1,72 @@
 # Changelog
 
+## 1.4.0
+
+Game assets in mods:
+
+- A mod's Unity bundle can use the game's own meshes, materials, shaders, textures, icons, sounds and effects without
+  shipping copies. Name an asset or a child object `rs~Name` in Unity (a stand-in), and Runeskald puts the game's own there
+  when the prefab is added. `rs~SwordIron~attach` is a child of a prefab, `rs~SwordIron#1` its second material or icon.
+- It works in prefabs, materials, data assets and every script field, effect lists and nested values included. Only a field
+  that holds a stand-in is changed.
+- A name that cannot be found is logged with the mod, the place in the prefab and the closest name.
+- `runeskald assets <prefab>` in the console (F5) lists the meshes, materials, icons and sounds of a prefab with the name to
+  use for each.
+- Two mods that ship different bundles under the same name no longer get each other's models: the second is refused and the
+  log names both mods. Two mods that ship the same bundle still share one copy.
+
+For mod makers: `GameAssets` is new (`Find`, `TryFind`, `Fill`, `FillBundle`, `IncludeAll`). `ModAssets.LoadVanilla` picks
+the file that fits the type asked for when a name is used by several kinds. No existing API changed.
+
+Tested and passed on this version (automated runs, in the real game where it says so):
+
+- 229 Runeskald tests and 66 Preloader tests; no public API removed or changed since 1.2.3.
+- In the game with a player on a dedicated server, 99 of 99 checks: a real Unity bundle filled with the game's mesh, materials,
+  shader, texture, icon, sound and effect; child objects; a misspelled name; two different bundles with one name and two
+  equal ones; every name that `runeskald assets` prints for four prefabs leads back to the same asset; synced settings and
+  translations as in 1.3.0.
+- Single player, a new world and loading it again, 2 of 2 without a warning or error in the log: together with CheckMyStuff,
+  BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink, Equipment Sheet and Jotunn 2.30.3.
+
+## 1.3.0
+
+Joining a server:
+
+- A player whose mods or game version do not fit is told so before the game asks for the password, not after it. Both sides
+  need Runeskald 1.3.0 for this; with an older one the check runs where it did before.
+- New reason in the refusal: the server and the player run Valheim versions that cannot play together. It says which side
+  has to update.
+- The server's config values are in force before the client builds the world, so mods that read them while the world loads
+  see the server's values from the start.
+- The server sends its own mod list and content report only after the password was accepted.
+- A refusal names only the mods that are the problem, not the server's other mods.
+- New server setting `[Join] RefusalReasons`: `Full` (default) lists every mod to install, change or remove. `Short` tells
+  the player only how many mods do not match; the server's log keeps the full list.
+- When the server's config of a mod cannot be used on a client (another mod version allows other values), the player now
+  sees it on the screen and in the console (F5). The join itself is still allowed.
+
+Translations:
+
+- Translation files can be JSON, YAML, CSV or TSV. A CSV or TSV sheet holds all languages, one per column. No extra DLL is
+  needed. A line that cannot be read is logged with its file and number, and the rest of the file is used.
+- A mod, or a file alone, can add a language the game does not have. It appears in the language setting with its own name,
+  and everything not translated yet is shown in a base language of your choice, the game's own texts included.
+- Players can correct any text, of the game or of a mod, with files in `BepInEx/config/Runeskald/Translations`. They always
+  win. `runeskald translations reload` in the console (F5) reads them again without a restart.
+- When two mods set the same text differently, the log names both. `runeskald translations` lists all of them, and
+  misspelled language names with the name that was probably meant.
+
+For mod makers: `ProblemAction.GameVersion`, `Translations.AddLanguage`, `Languages`, `Remove`, `GetOwner` and `Problems` are
+new. No existing API changed.
+
+Tested and passed on this version (automated runs, in the real game where it says so):
+
+- 226 Runeskald tests and 66 Preloader tests; no public API removed or changed since 1.2.3.
+- Multiplayer on a dedicated server, 130 of 130 checks in 6 setups: joining with synced settings, a missing mod and a wrong
+  mod version (both refused before the password), a wrong password, and Runeskald 1.1.4 on either side.
+- Translations in the game: CSV, YAML and JSON files, a broken line in a file, an added language with the game's own texts
+  from its base language, two mods with the same word, taking a mod's words out, a player's correction and reading it again.
+
 ## 1.2.3
 
 Fixed package: the Runeskald Preloader's console program (`RuneskaldConsole.exe`) should not have been packaged with the

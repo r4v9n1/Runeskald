@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- No change in the preloader; it has the version of Runeskald.
+
+## 1.3.0
+
+- No change in the preloader; it has the version of Runeskald.
+
 ## 1.2.3
 
 - The window program is not shipped any more; its source and tests stay in `src/Console`. The patcher starts no program, and

@@ -75,6 +75,8 @@ namespace Runeskald.Pure
         ServerUpdate = 5,
         /// <summary>Same mod and version, but the registered content (items, pieces, ...) differs from the server's.</summary>
         ContentDiffers = 6,
+        /// <summary>The game itself has another network version than the server's (the message says which side must update).</summary>
+        GameVersion = 7,
     }
 
     /// <summary>One reason a join is refused: which mod, the line shown to the player, and what to do.</summary>

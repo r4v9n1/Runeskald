@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using Runeskald.Core;
 using SoftReferenceableAssets;
 using UnityEngine;
@@ -10,13 +12,37 @@ namespace Runeskald.Assets
 {
     /// <summary>
     /// Asset loading for mods: asset bundles from a file next to the mod or embedded in its DLL, textures, sprites and text,
-    /// and lookup of the game's own soft-referenced assets by name. Bundles are loaded once and shared, so two mods asking for
-    /// the same bundle never trigger Unity's "bundle already loaded" error.
+    /// and lookup of the game's own soft-referenced assets by name. Bundles are loaded once and shared: two mods that ship the
+    /// same bundle get one copy, and two different bundles with the same name are never mixed up.
     /// </summary>
     public static class ModAssets
     {
         private static readonly Dictionary<string, AssetBundle> Bundles = new Dictionary<string, AssetBundle>(StringComparer.OrdinalIgnoreCase);
-        private static Dictionary<string, AssetID> _vanillaByName;
+        private static readonly List<Source> Sources = new List<Source>();
+        private static Dictionary<string, List<string>> _vanillaByName;
+
+        // Where a loaded bundle came from, to tell it from another one with the same name.
+        private sealed class Source
+        {
+            internal AssetBundle Bundle;
+            internal string Mod, Path;
+            internal long Length;
+            internal Func<Stream> Open;
+            private string _hash;
+
+            internal bool SameAs(Source o)
+            {
+                if (Path != null && string.Equals(Path, o.Path, StringComparison.OrdinalIgnoreCase)) return true;
+                return Length == o.Length && Hash() == o.Hash(); // read only when the sizes match
+            }
+
+            private string Hash()
+            {
+                if (_hash != null) return _hash;
+                using (var sha = SHA256.Create())
+                using (var s = Open()) return _hash = BitConverter.ToString(sha.ComputeHash(s));
+            }
+        }
         private static Dictionary<string, AssetID> _vanillaByPath;
 
         /// <summary>Folder of the calling mod's DLL.</summary>
@@ -42,29 +68,46 @@ namespace Runeskald.Assets
             foreach (var path in new[] { Path.Combine(dir, name), Path.Combine(Path.Combine(dir, "assets"), name) })
             {
                 if (!File.Exists(path)) continue;
-                bundle = AlreadyLoaded(path) ?? AssetBundle.LoadFromFile(path);
-                if (bundle != null) { Bundles[key] = bundle; Content.Prefabs.ForgetLoadedIndex(); return bundle; }
-                Log.Error("Asset bundle file '" + path + "' could not be loaded (made with another Unity version?).");
-                return null;
+                string file = Path.GetFullPath(path);
+                var src = new Source { Mod = mod.GetName().Name, Path = file, Length = new FileInfo(file).Length, Open = () => File.OpenRead(file) };
+                return LoadOnce(key, name, src, () => AssetBundle.LoadFromFile(file));
             }
             byte[] data = ReadEmbedded(name, mod);
             if (data != null)
             {
-                bundle = AssetBundle.LoadFromMemory(data);
-                if (bundle != null) { Bundles[key] = bundle; Content.Prefabs.ForgetLoadedIndex(); return bundle; }
-                Log.Error("Embedded asset bundle '" + name + "' in " + mod.GetName().Name + " could not be loaded (already loaded under another name, or made with another Unity version).");
-                return null;
+                var src = new Source { Mod = mod.GetName().Name, Length = data.Length, Open = () => new MemoryStream(ReadEmbedded(name, mod), false) };
+                return LoadOnce(key, name, src, () => AssetBundle.LoadFromMemory(data));
             }
             Log.Error("Asset bundle '" + name + "' not found next to " + mod.GetName().Name + ".dll or embedded in it.");
             return null;
         }
 
-        private static AssetBundle AlreadyLoaded(string path)
+        private static AssetBundle LoadOnce(string key, string name, Source src, Func<AssetBundle> load)
         {
-            string file = Path.GetFileName(path);
+            Sources.RemoveAll(s => s.Bundle == null); // unloaded by its mod
+            foreach (var s in Sources)
+                if (s.SameAs(src)) return Bundles[key] = s.Bundle;
+            string file = Path.GetFileName(name);
+            // A bundle that a mod loaded itself, without Runeskald: its content cannot be compared, and Unity would refuse a second copy.
             foreach (var b in AssetBundle.GetAllLoadedAssetBundles())
-                if (b != null && string.Equals(b.name, file, StringComparison.OrdinalIgnoreCase)) return b;
-            return null;
+                if (b != null && string.Equals(b.name, file, StringComparison.OrdinalIgnoreCase) && !Sources.Exists(s => s.Bundle == b))
+                {
+                    Log.Debug("Asset bundle '" + file + "' for " + src.Mod + " was already loaded without Runeskald; that one is used.");
+                    return Bundles[key] = b;
+                }
+            src.Bundle = load();
+            if (src.Bundle == null)
+            {
+                var other = Sources.Find(s => string.Equals(s.Bundle.name, file, StringComparison.OrdinalIgnoreCase));
+                Log.Error("Asset bundle '" + name + "' of " + src.Mod + " could not be loaded" + (other != null
+                    ? ": " + other.Mod + " has loaded a different bundle that was also built with the name '" + other.Bundle.name + "', and Unity cannot have both. One of the mods has to build its bundle under a name of its own."
+                    : " (made with another Unity version, or a bundle built with the same name is already loaded?)."));
+                return null;
+            }
+            Sources.Add(src);
+            Bundles[key] = src.Bundle;
+            Content.Prefabs.ForgetLoadedIndex();
+            return src.Bundle;
         }
 
         /// <summary>Loads one asset from a bundle and logs a clear error when it is missing.</summary>
@@ -161,7 +204,7 @@ namespace Runeskald.Assets
         private static void IndexVanilla()
         {
             if (_vanillaByName != null) return;
-            _vanillaByName = new Dictionary<string, AssetID>(StringComparer.Ordinal);
+            _vanillaByName = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             _vanillaByPath = new Dictionary<string, AssetID>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, AssetID> all;
             try { all = Runtime.GetAllAssetPathsInBundleMappedToAssetID(); }
@@ -171,7 +214,9 @@ namespace Runeskald.Assets
             {
                 _vanillaByPath[kv.Key] = kv.Value;
                 string n = Path.GetFileNameWithoutExtension(kv.Key);
-                if (!_vanillaByName.ContainsKey(n)) _vanillaByName[n] = kv.Value; // first wins; use the full path when names repeat
+                List<string> same;
+                if (!_vanillaByName.TryGetValue(n, out same)) _vanillaByName[n] = same = new List<string>(1);
+                same.Add(kv.Key); // in the game's order; which one is meant depends on the type asked for
             }
         }
 
@@ -182,22 +227,33 @@ namespace Runeskald.Assets
             if (string.IsNullOrEmpty(nameOrPath)) return false;
             IndexVanilla();
             if (_vanillaByPath == null) return false;
-            return _vanillaByPath.TryGetValue(nameOrPath, out id) || _vanillaByName.TryGetValue(nameOrPath, out id);
+            List<string> same;
+            return _vanillaByPath.TryGetValue(nameOrPath, out id) || _vanillaByName.TryGetValue(nameOrPath, out same) && _vanillaByPath.TryGetValue(same[0], out id);
+        }
+
+        // Every bundle path with this file name (or the path itself), in the game's order.
+        internal static List<string> VanillaCandidates(string nameOrPath)
+        {
+            IndexVanilla();
+            List<string> same;
+            if (_vanillaByPath != null && _vanillaByPath.ContainsKey(nameOrPath)) return new List<string> { nameOrPath };
+            return _vanillaByName.TryGetValue(nameOrPath, out same) ? same : new List<string>();
         }
 
         /// <summary>
         /// Loads a game asset that is not loaded yet, by name or path, and holds it so it stays loaded. Use for prefabs that
-        /// <c>Prefabs.Find</c> does not see (locations, vegetation and other soft-referenced content). Null when missing.
+        /// <c>Prefabs.Find</c> does not see (locations, vegetation and other soft-referenced content). Null when missing. When a
+        /// name is used by files of several kinds, the one that fits <typeparamref name="T"/> is loaded.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public static T LoadVanilla<T>(string nameOrPath) where T : UnityEngine.Object
         {
             AssetID id;
             if (!TryGetVanillaId(nameOrPath, out id)) { Log.Warn("Game asset '" + nameOrPath + "' is not in the soft-reference index."); return null; }
-            var sr = new SoftReference<T>(id);
-            if (!sr.IsValid) return null;
-            if (sr.Load() != LoadResult.Succeeded) { Log.Warn("Game asset '" + nameOrPath + "' failed to load."); return null; }
+            var asset = GameAssets.FromBundles(typeof(T), nameOrPath, Assembly.GetCallingAssembly()) as T;
+            if (asset == null) { Log.Warn("Game asset '" + nameOrPath + "' failed to load as " + typeof(T).Name + "."); return null; }
             Content.Prefabs.ForgetLoadedIndex();
-            return sr.Asset; // Load holds one reference, so the asset stays loaded for the session
+            return asset; // one reference is held for it, so it stays loaded for the session
         }
 
         /// <summary>Every game asset path in the soft-reference index (for tools and debugging).</summary>

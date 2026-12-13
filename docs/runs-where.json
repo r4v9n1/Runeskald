@@ -29,6 +29,13 @@
       "why": "Loads bundles and textures into this game only; nothing is networked",
       "source": "src/Assets/Assets.cs:33"
     },
+    "Runeskald.Assets.GameAssets": {
+      "runs": "every machine that loads the mod's content, each on its own copy",
+      "needs": "each machine that has the mod",
+      "vanillaSafe": true,
+      "why": "Changes only this machine's copies of the mod's prefabs and materials; nothing is networked",
+      "source": "src/Assets/GameAssets.cs:34"
+    },
     "Runeskald.Assets.ModelCheck": {
       "runs": "any (a read-only check while making a mod)",
       "needs": "the calling machine only",

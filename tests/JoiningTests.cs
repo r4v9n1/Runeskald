@@ -206,6 +206,59 @@ namespace Runeskald.Tests
             });
         }
 
+        private static void JoinTermsRecord()
+        {
+            HelloExt back; string error;
+            var a = FullAnnounce();
+            a.Terms = new JoinTerms { GameVersion = "1.0.32", NetworkVersion = 42 };
+            byte[] data = HelloExtCodec.Write(a);
+            Check(HelloExtCodec.TryRead(data, out back, out error), "read: " + error);
+            Check(back.Terms != null && back.Terms.GameVersion == "1.0.32" && back.Terms.NetworkVersion == 42, "terms");
+            Check(back.Content.Owners.Count == 2 && back.PackageIds.Count == 2 && back.Policy == ContentMismatchPolicy.Refuse, "the other records are unchanged");
+            // 1.1 to 1.2 readers take records 1 to 4 and skip any higher tag by its length: the terms must be a record of their own with tag 5.
+            byte[] terms = Record(5, HelloExtCodec.Build(w => { HelloCodec.WriteString(w, "1.0.32"); w.Write(42u); }));
+            byte[] alone = HelloExtCodec.Write(new HelloExt { Kind = HelloExtKind.Announce, Terms = a.Terms });
+            Check(Convert.ToBase64String(alone) == Convert.ToBase64String(Ext(1, terms)), "the terms are one record with tag 5");
+            Check(HelloExtCodec.TryRead(HelloExtCodec.Write(FullAnnounce()), out back, out error) && back.Terms == null, "a 1.2 report has no terms");
+            Check(!HelloExtCodec.TryRead(Ext(1, terms, terms), out back, out error), "duplicate terms refused");
+            byte[] longName = Record(5, HelloExtCodec.Build(w => { HelloCodec.WriteString(w, new string('9', 65)); w.Write(42u); }));
+            Check(!HelloExtCodec.TryRead(Ext(1, longName), out back, out error), "65 byte game version refused");
+            byte[] cut = Record(5, HelloExtCodec.Build(w => { HelloCodec.WriteString(w, "1.0.32"); w.Write((ushort)42); }));
+            Check(!HelloExtCodec.TryRead(Ext(1, cut), out back, out error), "cut network version refused");
+            a.Terms.GameVersion = new string('9', 500);
+            Check(HelloExtCodec.TryRead(HelloExtCodec.Write(a), out back, out error) && back.Terms.GameVersion.Length <= 64, "a long version is cut when written: " + error);
+        }
+
+        private static void JoinGameVersionRules()
+        {
+            var server = new JoinTerms { GameVersion = "1.0.32", NetworkVersion = 42 };
+            Check(JoinOrder.GameProblem(server, new JoinTerms { GameVersion = "1.0.31", NetworkVersion = 42 }) == null, "same network version: the game version may differ");
+            Check(JoinOrder.GameProblem(null, server) == null && JoinOrder.GameProblem(server, null) == null, "unknown: no verdict");
+            var old = JoinOrder.GameProblem(server, new JoinTerms { GameVersion = "1.0.20", NetworkVersion = 41 });
+            Check(old.Action == ProblemAction.GameVersion && old.Message == "Valheim: the server runs 1.0.32 (network version 42), you have 1.0.20 (network version 41). Update Valheim to join this server.", "older client: " + old.Message);
+            var newer = JoinOrder.GameProblem(server, new JoinTerms { NetworkVersion = 43 });
+            Check(newer.Message.Contains("you have an unknown version (network version 43)") && newer.Message.EndsWith("Ask the server admin to update the server."), "newer client: " + newer.Message);
+            var all = new List<CompatibilityProblem> { P(ProblemAction.Install, "Alpha", "1.2.0", null, "R4V9N1-Alpha"), old };
+            Check(JoinReport.ScreenText(all).Contains(old.Message), "on the screen: " + JoinReport.ScreenText(all));
+            string list = JoinReport.ClipboardText(all, null);
+            Check(list.Contains("VALHEIM VERSION") && list.Contains(old.Message) && list.IndexOf("VALHEIM VERSION", StringComparison.Ordinal) < list.IndexOf("INSTALL", StringComparison.Ordinal), "first in the list: " + list);
+            RejectBlock back; string error;
+            var block = new RejectBlock(); block.Problems.AddRange(all);
+            Check(RejectCodec.TryRead(RejectCodec.Write(block, 4096), out back, out error) && back.Problems[1].Action == ProblemAction.GameVersion && back.Problems[1].Message == old.Message, "travels in the refusal: " + error);
+        }
+
+        private static void JoinOrderAndShortText()
+        {
+            Check(!JoinOrder.ConfigFirst(null) && !JoinOrder.ConfigFirst(new SemVer(1, 2, 3)) && JoinOrder.ConfigFirst(new SemVer(1, 3, 0)) && JoinOrder.ConfigFirst(new SemVer(2, 0, 0)), "config first");
+            var problems = new List<CompatibilityProblem> { P(ProblemAction.Install, "SecretMod", "1.2.0", null, "R4V9N1-Alpha") };
+            Check(JoinOrder.ShortText(problems).StartsWith("1 mod does not match this server."), "one");
+            problems.Add(P(ProblemAction.Remove, "Beta", null, "2.0.1", null));
+            problems.Insert(0, new CompatibilityProblem(JoinOrder.GameGuid, "Valheim: line", ProblemAction.GameVersion, "Valheim", null, null));
+            string text = JoinOrder.ShortText(problems);
+            Check(text.StartsWith("Valheim: line\n2 mods do not match this server.") && !text.Contains("SecretMod") && !text.Contains("Beta"), "names are not told: " + text);
+            Check(JoinOrder.ShortText(null) == "", "nothing");
+        }
+
         private static void JoinExtBadInput()
         {
             HelloExt back; string error;

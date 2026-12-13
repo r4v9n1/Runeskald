@@ -41,9 +41,9 @@ Runeskald: a shared library for Valheim mods. Mods depend on it with [BepInDepen
 - `const string Guid = "r4v9n1.runeskald"`
 - `const string Name = "Runeskald"`
 - `const string PluginGuid = "r4v9n1.runeskald"`
-- `const string PluginVersion = "1.2.3"`
+- `const string PluginVersion = "1.4.0"`
 - `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.
-- `const string Version = "1.2.3"`
+- `const string Version = "1.4.0"`
 - `new RuneskaldPlugin()`
 
 ### Session
@@ -87,11 +87,25 @@ Admin queries to the server over Runeskald's admin channel (the server checks ad
 
 ## Runeskald.Assets
 
+### GameAssets
+
+*class static*
+
+The game's own meshes, materials, icons, sounds and prefabs by name, in code and inside your Unity bundle. In Unity, name an asset or a child object `rs~Name` (a stand-in) and use it where the game's asset should be; Runeskald puts the game's own there when you add the prefab (`Items.Add`, `Pieces.Add`, `Prefabs.Register`) or call `GameAssets.FillBundle` or `GameAssets.Fill`. `rs~SwordIron~attach` means the child "attach" of the prefab SwordIron, and `rs~SwordIron#1` its second material or icon. Only a field that holds a stand-in is changed. The console command `runeskald assets SwordIron` lists what a prefab has, with the stand-in names.
+
+> Runs on: every machine that loads the mod's content, each on its own copy. Needs Runeskald on: each machine that has the mod. Vanilla-safe: yes, Changes only this machine's copies of the mod's prefabs and materials; nothing is networked.
+
+- `static bool IncludeAll()` - Lets this game load every asset it ships (meshes, materials, textures, sounds, shaders), not only those its own prefabs have loaded. Call it in your plugin's Awake: the game reads the list once, when it starts. Nothing is loaded until it is asked for. Returns false, with a log line, when it is too late. Without any mod asking, nothing changes.
+- `static bool TryFind<T>(string address, ref T asset)` - Like `GameAssets.Find``1`, but logs nothing when the asset is not there.
+- `static GameObject Fill(GameObject prefab)` - Fills every stand-in in the prefab: in the fields of its scripts (effect lists and other nested values too), renderers, meshes, colliders, sounds, animators, the textures and shader of its materials, and child objects named `rs~Prefab` or `rs~Prefab~child`, which become a copy of the game's object (its looks only when it is a networked object). Use the prefab this returns: it is a copy when child objects were filled, because Unity does not allow those changes in a bundle's own prefab. Adding the prefab fills everything else by itself. What cannot be found yet is tried again when a world loads, and logged then if it is still missing.
+- `static T Find<T>(string address)` - Finds an asset of the game by type and address, or returns null and logs one line with the closest name. The address is an asset's name ("Wood_mat"), a prefab with a child ("SwordIron/attach"; a child's own name is enough), either of them with `#n` for the n-th material or icon from 0, or a full path in the game's bundles ("Assets/..."). Loaded assets are used first; only what is not loaded is loaded from the game's bundles, and then stays loaded until the game is closed.
+- `static void FillBundle(AssetBundle bundle)` - Fills the stand-ins in every prefab, material and data asset of your bundle, effect prefabs your items use included. Call it once, right after loading the bundle. Prefabs with stand-ins as child objects also need `GameAssets.Fill`.
+
 ### ModAssets
 
 *class static*
 
-Asset loading for mods: asset bundles from a file next to the mod or embedded in its DLL, textures, sprites and text, and lookup of the game's own soft-referenced assets by name. Bundles are loaded once and shared, so two mods asking for the same bundle never trigger Unity's "bundle already loaded" error.
+Asset loading for mods: asset bundles from a file next to the mod or embedded in its DLL, textures, sprites and text, and lookup of the game's own soft-referenced assets by name. Bundles are loaded once and shared: two mods that ship the same bundle get one copy, and two different bundles with the same name are never mixed up.
 
 > Runs on: any (local files and bundles). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Loads bundles and textures into this game only; nothing is networked.
 
@@ -104,7 +118,7 @@ Asset loading for mods: asset bundles from a file next to the mod or embedded in
 - `static string ModFolder(Assembly mod = null)` - Folder of the calling mod's DLL.
 - `static string ReadText(string name, Assembly mod = null)` - Reads text from a file next to the mod, or an embedded resource. Null when missing.
 - `static T Load<T>(AssetBundle bundle, string assetName)` - Loads one asset from a bundle and logs a clear error when it is missing.
-- `static T LoadVanilla<T>(string nameOrPath)` - Loads a game asset that is not loaded yet, by name or path, and holds it so it stays loaded. Use for prefabs that `Prefabs.Find` does not see (locations, vegetation and other soft-referenced content). Null when missing.
+- `static T LoadVanilla<T>(string nameOrPath)` - Loads a game asset that is not loaded yet, by name or path, and holds it so it stays loaded. Use for prefabs that `Prefabs.Find` does not see (locations, vegetation and other soft-referenced content). Null when missing. When a name is used by files of several kinds, the one that fits `T` is loaded.
 - `static Texture2D LoadTexture(string name, Assembly mod = null, bool linear = false)` - A texture from PNG or JPG bytes (file next to the mod or embedded). Null when missing or unreadable.
 
 ### ModelCheck
@@ -612,16 +626,21 @@ What the player is doing with keyboard and mouse right now. Use it before acting
 
 *class static*
 
-Translations for mods. Keys are written without the leading "$" ("item_mymead"); use "$item_mymead" in prefabs and UI. English is the fallback for every language. Words added after the language was set are applied at once.
+Translations for mods. Keys are written without the leading "$" ("item_mymead"); use "$item_mymead" in prefabs and UI. English is the fallback for every language. Words added after the language was set are applied at once. When two mods set the same word the last one wins and the log names both. Players can correct any word, also the game's own, with files in BepInEx/config/Runeskald/Translations (same layout as a mod's Translations folder); those always win.
 
 > Runs on: every peer (its own language table). Needs Runeskald on: each machine that shows the text. Vanilla-safe: yes, Words go into this machine's table only; nothing is sent.
 
 - `const string Fallback = "English"`
 - `static event Action LanguageApplied` - Fired after Runeskald words were put into the game's current language.
-- `static int LoadModFiles(Assembly mod = null)` - Loads the calling mod's translation files: JSON objects of "key": "text", in a "Translations" folder next to the DLL as Translations/<Language>.json or Translations/<Language>/*.json, and embedded resources named *.Translations.<Language>.json. Returns the number of words loaded.
+- `static IList<string> Languages { get; }` - The languages the player can choose: the game's and the added ones. Empty before the game has loaded its own.
+- `static IList<string> Problems { get; }` - What could not be used or is set by two mods: one line per file line, word or language, as in the log.
+- `static int LoadModFiles(Assembly mod = null)` - Loads the calling mod's translation files from a "Translations" folder next to the DLL and from embedded resources named *.Translations.<...>. Returns the number of words loaded. Files: Translations/<Language>.json or .yaml, or any such files in Translations/<Language>/ - one language, "key": "text"; any .csv or .tsv file - a sheet whose first row is key,English,German,... with one language per column. A line that cannot be used is logged with its number and the rest of the file is used.
+- `static int Remove(Assembly mod = null)` - Takes out every word the calling mod (or the given one) added. The text that was there before comes back: another mod's, or the game's. A language it added stays in the settings until the game is restarted. Returns the number of words.
+- `static string GetOwner(string language, string key)` - The mod whose text is used for a word: its plugin GUID, "players" for a correction from BepInEx/config, or null when no mod has set the word in this language (it is the game's own, or missing).
 - `static string Localize(string text)` - Translates a "$key" text with the game's current language (shortcut for Localization.instance.Localize).
 - `static void Add(string language, IDictionary<string, string> words)` - Adds many words for a language.
 - `static void Add(string language, string key, string text)` - Adds or replaces one word for a language ("English", "German", "Swedish", ... as the game names them).
+- `static void AddLanguage(string language, string displayName, string baseLanguage = "English")` - Adds a language the game does not have to the language setting. Until a word is translated the player sees it in the base language, and in English where that has none either, the game's own texts included. Does nothing for a language the game already has. A language file can do the same without code: give it the word "language_<name>" (the name shown in the settings) and, when the base is not English, "language_base".
 
 ## Runeskald.Map
 
@@ -1750,6 +1769,7 @@ A name index over something expensive to list (all loaded prefabs or sprites). I
 > Runs on: any (game-free rules). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing.
 
 - `bool TryGet(string name, ref T value)`
+- `IEnumerable<string> Names { get; }` - The names of the last listing (none before the first).
 - `int Builds { get; }` - How many times the expensive listing ran (for tests and diagnostics).
 - `new LookupIndex`1(Func<IEnumerable<KeyValuePair<string, T>>> list, Func<T, bool> alive = null)`
 - `void Invalidate()` - New things may exist now (a world table was built, assets were loaded): the next miss lists again.
@@ -1907,6 +1927,7 @@ What the player (or the server admin) must do about one compatibility problem.
 
 - `ChangeVersion = 3` - Install the server's version of the mod.
 - `ContentDiffers = 6` - Same mod and version, but the registered content (items, pieces, ...) differs from the server's.
+- `GameVersion = 7` - The game itself has another network version than the server's (the message says which side must update).
 - `Install = 1` - Install the mod (the server has it, the player does not).
 - `Other = 0` - Read the message.
 - `Remove = 2` - Remove or disable the mod (the player has it, the server does not).
@@ -2152,7 +2173,7 @@ Names of embedded translation files.
 
 > Runs on: any (game-free rules). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing.
 
-- `static string LanguageFromResource(string resourceName)` - The language of an embedded resource named *.Translations.<Language>.json (also with more parts after the language, as *.Translations.<Language>.words.json), or null when the name holds no language.
+- `static string LanguageFromResource(string resourceName)` - The language of an embedded resource named *.Translations.<Language>.json or .yaml (also with more parts after the language, as *.Translations.<Language>.words.json), or null when the name holds no language.
 
 ### VersionMatch
 

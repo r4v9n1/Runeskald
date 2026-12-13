@@ -138,6 +138,7 @@ namespace Runeskald.Content
                     return false;
                 }
             }
+            Assets.GameAssets.FillRegistered(prefab, owner);
             Registered[prefab.name] = prefab;
             Owners[prefab.name] = ownerName;
             if (kind != ContentKind.Prefab || prefab.GetComponent<ZNetView>() != null) ContentRegistry.Record(owner, kind, prefab.name);
@@ -180,6 +181,6 @@ namespace Runeskald.Content
             named[hash] = prefab;
         }
 
-        internal static void ForgetLoadedIndex() { Loaded.Invalidate(); UI.GameUI.ForgetSprites(); }
+        internal static void ForgetLoadedIndex() { Loaded.Invalidate(); Assets.GameAssets.ForgetLoadedIndex(); UI.GameUI.ForgetSprites(); }
     }
 }
