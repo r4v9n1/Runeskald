@@ -8,7 +8,7 @@ This package is for **compiling** a mod against Runeskald. Players install Runes
 `Runeskald.dll`. Reference it like this:
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.5.0" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.6.0" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your build output; `PrivateAssets="all"` keeps it from becoming

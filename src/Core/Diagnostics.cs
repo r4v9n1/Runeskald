@@ -58,6 +58,8 @@ namespace Runeskald.Core
             }
             if (what == "" || what == "state")
                 foreach (var line in State.SyncedState.Describe()) c.Reply(line);
+            if (what == "")
+                foreach (var line in Net.ServerCards.Describe()) c.Reply(line);
         }
     }
 }

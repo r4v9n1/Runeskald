@@ -41,9 +41,9 @@ Runeskald: a shared library for Valheim mods. Mods depend on it with [BepInDepen
 - `const string Guid = "r4v9n1.runeskald"`
 - `const string Name = "Runeskald"`
 - `const string PluginGuid = "r4v9n1.runeskald"`
-- `const string PluginVersion = "1.5.0"`
+- `const string PluginVersion = "1.6.0"`
 - `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.
-- `const string Version = "1.5.0"`
+- `const string Version = "1.6.0"`
 - `new RuneskaldPlugin()`
 
 ### Session
@@ -683,6 +683,18 @@ Map pins with your own icon. The game only knows its fixed pin types (a new type
 
 ## Runeskald.Net
 
+### CardSource
+
+*enum*
+
+Where a card came from.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, A value that says where a card came from.
+
+- `LastVisit = 2` - The card the server gave this player at the last visit.
+- `None = 0` - No card: the server has none, did not answer, and was not visited before.
+- `Server = 1` - The server answered just now.
+
 ### Channel
 
 *class sealed*
@@ -796,6 +808,36 @@ Runeskald networking: named channels between clients and the server, any message
 - `static NetPeer LocalPeer { get; }` - This process as a peer of its own, on single player, a host and a dedicated server (null on a client and in the main menu). Messages sent to it are handled on the next frame by the same channel, with the same checks.
 - `static NetPeer ServerPeer { get; }` - Where messages to the server go: on a client, its connection to the server; on single player, a host or a dedicated server, `RuneNet.LocalPeer`. Null when there is no session or the client is not connected.
 - `static readonly WireLimits Limits`
+
+### ServerCardAnswer
+
+*class sealed*
+
+The answer to `ServerCards.Request`.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, The answer handed to the mod that asked.
+
+- `bool ModsFromLastVisit { get; }` - The verdict uses the mod list of the last visit, because the server does not publish one: it can be out of date.
+- `CardSource Source { get; }`
+- `CardVerdict Verdict { get; }` - Whether this game fits the server.
+- `DateTime Utc { get; }` - When the card was given, in UTC.
+- `IList<CompatibilityProblem> Problems { get; }` - What would refuse the join, with what to install or change; empty when nothing is known to.
+- `new ServerCardAnswer()`
+- `ServerCard Card { get; }` - The card; null when `ServerCardAnswer.Source` is None.
+
+### ServerCards
+
+*class static*
+
+A server tells players about itself before they join: a message, a colour, an emblem, the day, the defeated bosses, lines of mods, and whether the player's mods fit. The server's owner writes it in r4v9n1.runeskald.cfg [ServerCard] and decides who sees it. Shown to everyone, it is read in the start menu without joining; that works for dedicated Steam servers on the public list. For all others (crossplay, unlisted, a player's own game) the menu has the card of the last visit. Runeskald draws nothing: a menu mod asks with `ServerCards.Request` and shows it its own way.
+
+> Runs on: the server gives the card, the player's start menu asks for it. Needs Runeskald on: the server and the asking player. Vanilla-safe: yes, The card is sent only to clients with Runeskald 1.6.0 or newer, or is read from Steam before joining; it never decides a join.
+
+- `static IList<string> KnownBosses { get; }` - The bosses the game knows, as used in `ServerCard.Bosses`, to show "3 of 8".
+- `static ServerCard Remembered(ServerJoinData server, ref DateTime visitedUtc)` - The card of the last visit without asking the server; null when there is none.
+- `static void Forget(ServerJoinData server)` - Deletes the remembered card of a server on this PC.
+- `static void Request(ServerJoinData server, Action<ServerCardAnswer> done)` - Start menu: asks a server for its card. `done` is always called, on a later frame, within about three seconds (longer when many are asked: eight at a time). Ask only for what the player looks at, not for whole server lists. The same server is asked at most once in 10 seconds; in between the last answer is given. The callback may come after the player left the screen: check that yours still exists.
+- `static void SetLine(string name, string text)` - Server: a line of this mod on the server's card ("Season: winter"), at most 100 characters; an empty text removes it. `name` names the line within the mod. Call it whenever the value changes; a server has room for 16 lines, and a card shown to everyone for fewer. Does nothing for players.
 
 ## Runeskald.Services
 
@@ -1392,6 +1434,30 @@ without the game; most mods never need them, except the enums named by other mod
 - `Complete = 1`
 - `Incomplete = 0`
 - `Rejected = 2`
+
+### CardLine
+
+*class sealed*
+
+One line a mod on the server added to its card.
+
+> Runs on: any (game-free rules). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing.
+
+- `new CardLine(string key, string text)`
+- `readonly string Key` - The mod's GUID and its own name for the line, "my.mod.guid/season".
+- `readonly string Text`
+
+### CardVerdict
+
+*enum*
+
+Whether a player's game fits a server, judged from its card.
+
+> Runs on: any (game-free rules). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing.
+
+- `Fits = 1` - Game version and checked mods match. The server still decides: password, ban list, player count, content check.
+- `Problems = 2` - The server would refuse this game; the problems say why.
+- `Unknown = 0` - The card does not tell the server's mods.
 
 ### CommandAccess
 
@@ -2147,6 +2213,26 @@ Major.Minor.Patch version, parsed leniently from BepInEx plugin versions ("1.2",
 - `static bool TryParse(string text, ref SemVer version)`
 - `static SemVer Parse(string text)`
 - `string ToString()`
+
+### ServerCard
+
+*class sealed*
+
+What a server tells about itself before a player joins. Everything here was written by the server's owner, a stranger to the player: texts are cut to length and free of text tags and control characters, and nothing in it is ever run or opened.
+
+> Runs on: any (game-free rules). Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Limits, parsing and codecs used inside Runeskald; they touch no game state and send nothing.
+
+- `bool IsCut` - The card was too large and parts were left out.
+- `int? Day` - The world's day, when the server tells it.
+- `List<CardLine> Lines` - Lines of mods on the server.
+- `List<ModInfo> Mods` - The mods the join check looks at; null when the server does not tell them.
+- `List<string> Bosses` - The defeated bosses as the game's key names without "defeated_" ("eikthyr"); null when the server does not tell.
+- `new ServerCard()`
+- `SemVer Runeskald` - The server's Runeskald version.
+- `string About` - A longer text (rules, about); may have line breaks; empty when there is none.
+- `string Color` - The owner's colour as "#RRGGBB"; empty when none was chosen.
+- `string Emblem` - Prefab name of an item of the game whose icon stands for the server ("TrophyEikthyr"); empty when none. It may not exist.
+- `string Message` - One short line from the server's owner; empty when there is none.
 
 ### ServerOverview
 

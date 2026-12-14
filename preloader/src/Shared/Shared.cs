@@ -11,7 +11,7 @@ namespace RuneskaldPreloader.Shared
     /// <summary>Names, paths and the hand-over slots between the patcher and the guard plugin.</summary>
     internal static class Names
     {
-        public const string Version = "1.5.0";
+        public const string Version = "1.6.0";
         public const string Guid = "r4v9n1.runeskaldpreloader";
         public const string DisplayName = "Runeskald Preloader";
         public const string LogFile = "runeskald.log";

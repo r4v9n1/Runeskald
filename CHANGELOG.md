@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.6.0
+
+Server cards: a server can tell players about itself before they join.
+
+- The owner of a server writes a card in `r4v9n1.runeskald.cfg`, section `[ServerCard]`: a message, a longer text (rules), a
+  colour and an item whose icon stands for the server. Mods on the server can add lines of their own.
+- `Show = Visitors` (the default): players who joined get the card, and their start menu remembers it.
+  `Show = Everyone`: the start menu reads it without joining and without the password. `Show = Off`: nobody gets it.
+- Shown to everyone, the card also has the day and the defeated bosses (`ShowProgress`), and the list of mods the join check
+  needs when the owner turns that on (`ShowMods`, off by default).
+- With the mod list, a player sees before joining whether their game and mods fit, and what to install, update or remove:
+  the same check and the same lines a refused player gets.
+- Runeskald itself shows nothing new on the screen. A menu mod asks for a card and draws it.
+
+BepInEx:
+
+- Runeskald now asks for BepInExPack_Valheim 5.4.2360, the newest one. Mod managers install it along with Runeskald.
+
+Good to know:
+
+- Reading without joining works for dedicated Steam servers on the public list. Crossplay servers, servers with `-public 0`
+  and games of other players cannot answer; for those there is the card of the last visit.
+- What a server sends is cut to length and cleaned of text tags and invisible characters, and is never run or opened.
+- The remembered cards (at most 200) are in `BepInEx/Runeskald/visited-servers.txt` on the player's own PC.
+
+For mod makers: `ServerCards.Request`, `Remembered`, `Forget`, `SetLine` and `KnownBosses`; `ServerCardAnswer`, `ServerCard`,
+`CardLine`, `CardVerdict`, `CardSource`. No existing API changed.
+
+Tested and passed on this version (automated runs, in the real game where it says so):
+
+- 239 Runeskald tests and 66 Preloader tests; no public API removed or changed since 1.2.3.
+- With a dedicated server and the game on one PC, both on BepInExPack_Valheim 5.4.2360, 14 of 14 checks: joining and the
+  remembered card, a server that cannot answer, reading without joining (about 0.1 seconds), asking by name, the mod list
+  with one missing mod, switching the card off, an address where nobody answers, and 40 servers asked at once.
+- A player with 1.5.0 on a server with 1.6.0, and the other way round: both join, no errors.
+- The 66 menu and key checks of 1.5.0 pass again, with CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein,
+  InventoryLink, Equipment Sheet and Jotunn 2.30.3 installed.
+
+Not tested: a server across the internet, a server on the public list, and a crossplay server.
+
 ## 1.5.0
 
 Menus, keys and key hints for mods:

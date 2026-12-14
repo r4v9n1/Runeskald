@@ -246,6 +246,11 @@ namespace Runeskald.Tests
             Run("State: persistence load rules", StatePersistenceRules);
             Run("State: persistence writes, migration, blocked writes, reserved prefix", StatePersistenceWrites);
             Run("State: session lifecycle", StateSessionLifecycle);
+            Run("Card: texts from strangers are cleaned", CardTexts);
+            Run("Card: bytes round trip, unknown records, broken bytes", CardBytes);
+            Run("Card: Steam values stay small, old and broken values are refused", CardValues);
+            Run("Card: the verdict is the join check", CardVerdicts);
+            Run("Card: memory of visited servers", CardMemoryFile);
 
             Console.WriteLine();
             Console.WriteLine("Runeskald tests: " + _passed + " passed, " + _failed + " failed.");

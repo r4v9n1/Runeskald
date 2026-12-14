@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.5.0**
+Current release: **1.6.0**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -34,10 +34,22 @@ because of them, and lets mods ask whether the server has a Jotunn mod. Runeskal
 Runeskald refuses a join, its own list with the **Copy list** button is shown first and Jotunn's window follows when
 you press OK.
 
+## For server owners: the server card
+
+In the server's `BepInEx/config/r4v9n1.runeskald.cfg`, section `[ServerCard]`:
+
+- `Message`, `About`, `Color` and `Emblem` are what players read about your server.
+- `Show = Visitors` (default) gives the card to players who joined. `Show = Everyone` lets anyone read it without joining or
+  knowing the password; nothing is public until you choose that. `Show = Off` gives it to nobody.
+- `ShowMods` (off) and `ShowProgress` (on) choose whether the card for everyone has your mod list, and the day and bosses.
+
+Players need a mod that shows cards in the start menu.
+
 ## What it gives mods
 
 - **Networking**: named channels with size, rate and compression limits checked before memory is used; requests with replies.
 - **Version checks**: server and client compare mod lists when a player joins; a refused player sees the reasons on the connect-error screen.
+- **Server cards**: a server tells players about itself before they join (message, rules, day, bosses, and whether their mods fit), when its owner wants that; a menu mod shows it.
 - **Config sync**: the server's values for synced settings apply while on that server and are never written to the player's own cfg file.
 - **Content**: items, pieces, recipes, status effects, station conversions and custom skills that stay in the save.
 - **UI and input**: windows and controls that look like the game's own, in the start menu and in a world; start menu entries; key hints; fields where the player presses a new key; hotkeys that are ignored while typing.
@@ -68,7 +80,7 @@ editor the API help, and `Runeskald.pdb` gives line numbers in error traces when
 Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.5.0" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.6.0" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own

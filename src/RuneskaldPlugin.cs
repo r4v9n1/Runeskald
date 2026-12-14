@@ -21,7 +21,7 @@ namespace Runeskald
         public const string PluginGuid = "r4v9n1.runeskald";
         public const string Guid = PluginGuid;
         public const string Name = "Runeskald";
-        public const string PluginVersion = "1.5.0";
+        public const string PluginVersion = "1.6.0";
         public const string Version = PluginVersion;
         /// <summary>Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.</summary>
         public const string ThunderstorePackage = "R4V9N1-Runeskald";
@@ -36,6 +36,7 @@ namespace Runeskald
             Try("Session", Session.Init);
             Try("Net", Net.RuneNet.Init);
             Try("Compat", Compat.ModCompat.Init);
+            Try("ServerCards", Net.ServerCards.Init);
             Try("Sync", Sync.ConfigSync.InitModule);
             Try("Shared", Shared.SharedObjects.Init);
             Try("State", State.SyncedState.Init);
@@ -68,6 +69,7 @@ namespace Runeskald
         private void Update()
         {
             Net.RuneNet.Tick();
+            Net.ServerCards.Tick();
             Sync.ConfigSync.Tick();
             Shared.SharedObjects.Tick();
             State.SyncedState.Tick();

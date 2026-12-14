@@ -351,6 +351,27 @@
       "why": "A vanilla game silently skips an RPC name it does not know (ZRpc.HandlePackage), so frames to it do nothing",
       "source": "src/Net/RuneNet.cs:119"
     },
+    "Runeskald.Net.CardSource": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "A value that says where a card came from",
+      "source": "src/Net/ServerCards.cs:17"
+    },
+    "Runeskald.Net.ServerCardAnswer": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "The answer handed to the mod that asked",
+      "source": "src/Net/ServerCards.cs:28"
+    },
+    "Runeskald.Net.ServerCards": {
+      "runs": "the server gives the card, the player's start menu asks for it",
+      "needs": "the server and the asking player",
+      "vanillaSafe": true,
+      "why": "The card is sent only to clients with Runeskald 1.6.0 or newer, or is read from Steam before joining; it never decides a join",
+      "source": "src/Net/ServerCards.cs:53"
+    },
     "Runeskald.Services.ModServices": {
       "runs": "any (between mods in one game)",
       "needs": "the calling machine only",

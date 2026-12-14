@@ -394,7 +394,7 @@ namespace Runeskald.Compat
         }
 
         /// <summary>This game's version, or null when the game no longer names its network version (the join is then judged at PeerInfo only).</summary>
-        private static JoinTerms LocalTerms()
+        internal static JoinTerms LocalTerms()
         {
             if (_localTerms != null) return _localTerms;
             try

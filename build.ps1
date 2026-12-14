@@ -27,7 +27,7 @@ function Require-File([string]$Path, [string]$Label) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Label missing: $Path" }
 }
 
-foreach ($Name in @("assembly_valheim", "assembly_utils", "assembly_guiutils", "Newtonsoft.Json", "SoftReferenceableAssets", "Splatform",
+foreach ($Name in @("assembly_valheim", "assembly_utils", "assembly_guiutils", "Newtonsoft.Json", "SoftReferenceableAssets", "Splatform", "com.rlabrecque.steamworks.net",
         "UnityEngine", "UnityEngine.CoreModule", "UnityEngine.AssetBundleModule", "UnityEngine.ImageConversionModule",
         "UnityEngine.UI", "UnityEngine.UIModule", "UnityEngine.IMGUIModule", "UnityEngine.TextRenderingModule", "Unity.TextMeshPro",
         "netstandard")) {
