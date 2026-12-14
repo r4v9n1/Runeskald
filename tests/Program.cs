@@ -35,6 +35,11 @@ namespace Runeskald.Tests
             Run("Token bucket burst and refill", TokenBucketWorks);
             Run("WireLimits.Validate rejects bad settings", LimitsValidate);
             Run("SemVer parsing and ordering", SemVerWorks);
+            Run("Gamepad bindings: reading and writing", ChordReading);
+            Run("Key field: which key was meant", KeyCaptureWorks);
+            Run("Hotkeys: shared keys", HotkeyConflicts);
+            Run("Main menu: order and room", MenuOrderAndRoom);
+            Run("Key hints: which are shown", HintChoice);
             Run("Stand-ins: names and addresses", StandInNames);
             Run("Stand-ins: which file fits a type", StandInFiles);
             Run("Stand-ins: messages", StandInMessages);

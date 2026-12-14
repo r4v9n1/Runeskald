@@ -21,7 +21,7 @@ namespace Runeskald
         public const string PluginGuid = "r4v9n1.runeskald";
         public const string Guid = PluginGuid;
         public const string Name = "Runeskald";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
         public const string Version = PluginVersion;
         /// <summary>Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.</summary>
         public const string ThunderstorePackage = "R4V9N1-Runeskald";
@@ -43,6 +43,8 @@ namespace Runeskald
             Try("Skills", Content.CustomSkills.Init);
             Try("Localization", Localization.Translations.Init);
             Try("UI", UI.GameUI.Init);
+            Try("MainMenu", UI.MainMenu.Init);
+            Try("KeyHints", UI.ModKeyHints.Init);
             Try("Messages", UI.GameMessages.Init);
             Try("Input", Input.Hotkeys.Init);
             Try("Commands", Commands.ModCommands.Init);

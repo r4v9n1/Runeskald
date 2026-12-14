@@ -251,28 +251,28 @@
       "needs": "the calling machine only",
       "vanillaSafe": true,
       "why": "Local key binding, never sent",
-      "source": "src/Input/Hotkeys.cs:85"
+      "source": "src/Input/Hotkeys.cs:95"
     },
     "Runeskald.Input.HotkeyOptions": {
       "runs": "the player's game",
       "needs": "the calling machine only",
       "vanillaSafe": true,
       "why": "Options of Hotkeys",
-      "source": "src/Input/Hotkeys.cs:69"
+      "source": "src/Input/Hotkeys.cs:72"
     },
     "Runeskald.Input.Hotkeys": {
       "runs": "the player's game",
       "needs": "the calling machine only",
       "vanillaSafe": true,
       "why": "Reads this machine's input and fires a local callback",
-      "source": "src/Input/Hotkeys.cs:124"
+      "source": "src/Input/Hotkeys.cs:139"
     },
     "Runeskald.Input.HotkeyTrigger": {
       "runs": "the player's game",
       "needs": "the calling machine only",
       "vanillaSafe": true,
       "why": "Options of Hotkeys: pressed, released or held",
-      "source": "src/Input/Hotkeys.cs:67"
+      "source": "src/Input/Hotkeys.cs:70"
     },
     "Runeskald.Input.InputState": {
       "runs": "the player's game",
@@ -545,7 +545,7 @@
       "needs": "the calling machine only",
       "vanillaSafe": true,
       "why": "Builds local windows and input blocking; nothing is sent",
-      "source": "src/UI/GameUI.cs:45"
+      "source": "src/UI/GameUI.cs:28"
     },
     "Runeskald.Worldgen.Spawns": {
       "runs": "the zone owner (whose SpawnSystem runs the zone)",
@@ -560,6 +560,69 @@
       "vanillaSafe": false,
       "why": "A vanilla peer that generates a zone places only vanilla vegetation, so the world differs by who came first",
       "source": "src/Worldgen/Worldgen.cs:105"
+    },
+    "Runeskald.Input.GamepadChord": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "A gamepad binding in the local config file; nothing is sent",
+      "source": "src/Input/GamepadChord.cs:15"
+    },
+    "Runeskald.UI.UiScene": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Names where local controls can be built",
+      "source": "src/UI/GameUI.cs:22"
+    },
+    "Runeskald.UI.MenuPlace": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "A place in the local start menu",
+      "source": "src/UI/MainMenu.cs:14"
+    },
+    "Runeskald.UI.MenuEntry": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "One entry of the local start menu",
+      "source": "src/UI/MainMenu.cs:17"
+    },
+    "Runeskald.UI.MainMenu": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Adds entries to the local start menu, before any session",
+      "source": "src/UI/MainMenu.cs:45"
+    },
+    "Runeskald.UI.HintLine": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Text and keys of one local key hint",
+      "source": "src/UI/ModKeyHints.cs:16"
+    },
+    "Runeskald.UI.KeyHint": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "A group of local key hints",
+      "source": "src/UI/ModKeyHints.cs:83"
+    },
+    "Runeskald.UI.ModKeyHints": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Draws key hints on the local screen; nothing is sent",
+      "source": "src/UI/ModKeyHints.cs:120"
+    },
+    "Runeskald.UI.KeyField": {
+      "runs": "the player's game",
+      "needs": "the calling machine only",
+      "vanillaSafe": true,
+      "why": "Reads the local keyboard or gamepad and writes the local config file",
+      "source": "src/UI/KeyField.cs:19"
     },
     "Runeskald.Pure.*": {
       "runs": "any (game-free rules)",

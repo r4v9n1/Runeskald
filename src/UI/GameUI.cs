@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Configuration;
 using Runeskald.Core;
 using Runeskald.Pure;
 using TMPro;
@@ -17,9 +18,12 @@ namespace Runeskald.UI
         Averia,
     }
 
+    /// <summary>Where the game's controls can be copied from.</summary>
+    public enum UiScene { MainMenu, World }
+
     /// <summary>
-    /// Valheim-looking UI built from the game's own fonts, sprites and controls (copied from the inventory screen), so mod
-    /// windows match the game and follow its UI scale. Also: inventory open/close events and input blocking for mod windows.
+    /// Valheim-looking UI built from the game's own fonts, sprites and controls (copied from the inventory screen, the start menu
+    /// and the settings window), so mod windows match the game and follow its UI scale, in a world and in the start menu. Also: inventory open/close events and input blocking for mod windows.
     /// </summary>
     public static class GameUI
     {
@@ -38,6 +42,17 @@ namespace Runeskald.UI
         /// <summary>The inventory screen was created: game controls can now be copied (fires again after each new world).</summary>
         public static event Action<InventoryGui> TemplatesReady;
 
+        /// <summary>
+        /// Game controls can be copied: the start menu is ready, or the inventory screen was created in a world. Comes again
+        /// with every menu and every world; a window on <see cref="Canvas"/> stays, so keep it and do not make it twice.
+        /// </summary>
+        public static event Action<UiScene> ControlsReady;
+
+        /// <summary>True when the builders below have something to copy right now.</summary>
+        public static bool ControlsAvailable { get { return InventoryGui.instance != null || (_menuReady && FejdStartup.instance != null); } }
+
+        private static bool _menuReady;
+
         internal static void Init()
         {
             var specs = new List<PatchSpec>
@@ -54,9 +69,49 @@ namespace Runeskald.UI
             Patches.Apply("UI", specs);
             Session.Ended += HideAllWindows;
             InitEscape();
+            InitMenu();
         }
 
-        /// <summary>Leaving a world closes every window made with <see cref="CreateWindow"/>; the main menu never shows them.</summary>
+        private static void InitMenu()
+        {
+            if (Session.IsHeadless) return;
+            KeyField.Init();
+            Patches.Apply("UIMenu", new List<PatchSpec>
+            {
+                PatchSpec.Of(typeof(FejdStartup), "SetupGui", Type.EmptyTypes, PatchKind.Postfix, typeof(GameUI), nameof(MenuSetupPostfix)),
+                PatchSpec.Of(typeof(FejdStartup), "OnDestroy", Type.EmptyTypes, PatchKind.Postfix, typeof(GameUI), nameof(MenuDestroyPostfix)),
+                PatchSpec.Of(typeof(FejdStartup), "UpdateKeyboard", Type.EmptyTypes, PatchKind.Prefix, typeof(GameUI), nameof(MenuKeyboardPrefix)),
+                PatchSpec.Of(typeof(FejdStartup), "UpdateGamepad", Type.EmptyTypes, PatchKind.Prefix, typeof(GameUI), nameof(MenuGamepadPrefix)),
+            });
+        }
+
+        private static void MenuSetupPostfix(FejdStartup __instance)
+        {
+            _menuReady = true;
+            Sprites.Invalidate();
+            Fonts.Clear();
+            MainMenu.MenuReady(__instance);
+            SafeEvents.Invoke(ControlsReady, UiScene.MainMenu, "GameUI.ControlsReady");
+        }
+
+        private static void MenuDestroyPostfix()
+        {
+            _menuReady = false;
+            MainMenu.MenuGone();
+            HideAllWindows();
+        }
+
+        // The start menu reads arrows, Enter and the gamepad itself, past the windows above it.
+        private static bool MenuKeyboardPrefix()
+        {
+            var top = TopEscapeWindow();
+            if (top != null && EscapePressed() && !Runeskald.Input.InputState.IsTyping) { top.SetActive(false); return false; }
+            return !IsBlockingInput;
+        }
+
+        private static bool MenuGamepadPrefix() { return !IsBlockingInput; }
+
+        /// <summary>Leaving a world or the start menu closes every window made with <see cref="CreateWindow"/>.</summary>
         private static void HideAllWindows()
         {
             Windows.RemoveAll(w => w == null);
@@ -68,6 +123,7 @@ namespace Runeskald.UI
             Sprites.Invalidate();
             Fonts.Clear();
             SafeEvents.Invoke(TemplatesReady, __instance, "GameUI.TemplatesReady");
+            SafeEvents.Invoke(ControlsReady, UiScene.World, "GameUI.ControlsReady");
         }
 
         private static void ShowPostfix(Container container) { SafeEvents.Invoke(InventoryShown, container, "GameUI.InventoryShown"); }
@@ -174,7 +230,8 @@ namespace Runeskald.UI
                 // The game's own scaler sets the scale every frame from the resolution and the GUI scale setting, as on
                 // the game's canvases; Constant Pixel Size makes that scale the whole canvas.
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-                var gameScaler = InventoryGui.instance != null ? InventoryGui.instance.GetComponentInParent<CanvasScaler>() : null;
+                var gameUi = UiTemplates.AnyGameUi;
+                var gameScaler = gameUi != null ? gameUi.GetComponentInParent<CanvasScaler>() : null;
                 if (gameScaler != null) scaler.referencePixelsPerUnit = gameScaler.referencePixelsPerUnit;
                 go.AddComponent<GuiScaler>();
                 return _canvas.transform;
@@ -210,7 +267,7 @@ namespace Runeskald.UI
             rt.SetParent(parent, false);
             rt.sizeDelta = size;
             var img = go.GetComponent<Image>();
-            var source = Background();
+            var source = UiTemplates.Background;
             if (source != null)
             {
                 img.sprite = source.sprite;
@@ -221,14 +278,6 @@ namespace Runeskald.UI
             }
             else img.color = new Color(0.12f, 0.1f, 0.08f, 0.94f);
             return rt;
-        }
-
-        private static Image Background()
-        {
-            var gui = InventoryGui.instance;
-            if (gui == null || gui.m_player == null) return null;
-            var bkg = gui.m_player.Find("Bkg");
-            return bkg != null ? bkg.GetComponent<Image>() : gui.m_player.GetComponent<Image>();
         }
 
         /// <summary>Text in a game font. "$key" text is translated.</summary>
@@ -252,12 +301,11 @@ namespace Runeskald.UI
             return t;
         }
 
-        /// <summary>A copy of the inventory's craft button with new text and click action. Null before the inventory exists.</summary>
+        /// <summary>A copy of the game's button with new text and click action. Null while <see cref="ControlsAvailable"/> is false.</summary>
         public static Button CreateButton(Transform parent, string text, Action onClick, Vector2? size = null)
         {
-            var gui = InventoryGui.instance;
-            if (gui == null || gui.m_craftButton == null) { Log.Warn("CreateButton before the inventory screen exists; use GameUI.TemplatesReady."); return null; }
-            var go = UnityEngine.Object.Instantiate(gui.m_craftButton.gameObject, parent, false);
+            var go = Control(UiTemplates.Button, "CreateButton", parent);
+            if (go == null) return null;
             go.name = "Button";
             foreach (var extra in go.GetComponentsInChildren<UIGamePad>(true)) UnityEngine.Object.Destroy(extra); // no gamepad hint of the craft key
             var b = go.GetComponent<Button>();
@@ -322,13 +370,14 @@ namespace Runeskald.UI
         }
 
         /// <summary>
-        /// A vertical scroll view of the given size (a mask and a copy of the inventory's recipe-list scrollbar). Returns the
-        /// content RectTransform (VerticalLayoutGroup + ContentSizeFitter); add children to it. Null before the inventory exists.
+        /// A vertical scroll view of the given size (a mask and a copy of the game's scrollbar). Returns the
+        /// content RectTransform (VerticalLayoutGroup + ContentSizeFitter); add children to it. Null while
+        /// <see cref="ControlsAvailable"/> is false.
         /// </summary>
         public static RectTransform CreateScrollList(Transform parent, Vector2 size)
         {
-            var gui = InventoryGui.instance;
-            if (gui == null || gui.m_recipeListScroll == null) { Log.Warn("CreateScrollList before the inventory screen exists; use GameUI.TemplatesReady."); return null; }
+            var source = Available("CreateScrollList") ? UiTemplates.Scrollbar : null;
+            if (source == null) return null;
             try
             {
                 var root = new GameObject("ScrollList", typeof(RectTransform), typeof(ScrollRect));
@@ -336,8 +385,9 @@ namespace Runeskald.UI
                 rrt.SetParent(parent, false);
                 rrt.sizeDelta = size;
 
-                var bar = UnityEngine.Object.Instantiate(gui.m_recipeListScroll.gameObject, rrt, false);
+                var bar = UnityEngine.Object.Instantiate(source.gameObject, rrt, false);
                 bar.name = "Scrollbar";
+                bar.SetActive(true);
                 foreach (var extra in bar.GetComponentsInChildren<UIGamePad>(true)) UnityEngine.Object.Destroy(extra);
                 var brt = (RectTransform)bar.transform;
                 float barWidth = brt.rect.width > 1f ? brt.rect.width : (brt.sizeDelta.x > 1f ? brt.sizeDelta.x : 16f);
@@ -386,21 +436,20 @@ namespace Runeskald.UI
             }
         }
 
-        /// <summary>A copy of the inventory's PvP toggle, a 22 px box. Null before the inventory exists.</summary>
+        /// <summary>A copy of the game's toggle, a 22 px box. Null while <see cref="ControlsAvailable"/> is false.</summary>
         public static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged)
         {
             return CreateToggle(parent, value, onChanged, 22f);
         }
 
         /// <summary>
-        /// A copy of the inventory's PvP toggle as a square box of <paramref name="size"/> px, without the PvP label (the
-        /// caller labels it). Null before the inventory exists.
+        /// A copy of the game's toggle as a square box of <paramref name="size"/> px, without a label (the caller labels
+        /// it). Null while <see cref="ControlsAvailable"/> is false.
         /// </summary>
         public static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged, float size)
         {
-            var gui = InventoryGui.instance;
-            if (gui == null || gui.m_pvp == null) { Log.Warn("CreateToggle before the inventory screen exists; use GameUI.TemplatesReady."); return null; }
-            var go = UnityEngine.Object.Instantiate(gui.m_pvp.gameObject, parent, false);
+            var go = Control(UiTemplates.Toggle, "CreateToggle", parent);
+            if (go == null) return null;
             go.name = "Toggle";
             go.SetActive(true);
             foreach (var extra in go.GetComponentsInChildren<UIGamePad>(true)) UnityEngine.Object.Destroy(extra);
@@ -448,20 +497,13 @@ namespace Runeskald.UI
         }
 
         /// <summary>
-        /// A copy of the game's text input field (the sign and text dialog). <paramref name="onSubmit"/> runs on Enter or when
-        /// focus leaves with a changed text. Null before the text dialog exists.
+        /// A copy of the game's text input field. <paramref name="onSubmit"/> runs on Enter or when
+        /// focus leaves with a changed text. Null while <see cref="ControlsAvailable"/> is false.
         /// </summary>
         public static TMP_InputField CreateInputField(Transform parent, string text, Action<string> onSubmit, Vector2? size = null)
         {
-            var dialog = TextInput.instance;
-            // Read through reflection: the field's type (GuiInputField, a TMP_InputField) lives in gui_framework.dll.
-            TMP_InputField template = null;
-            if (dialog != null && InputFieldMember != null)
-            {
-                try { template = InputFieldMember.GetValue(dialog) as TMP_InputField; } catch (Exception) { template = null; }
-            }
-            if (template == null) { Log.Warn("CreateInputField before the game's text dialog exists; use GameUI.TemplatesReady."); return null; }
-            var go = UnityEngine.Object.Instantiate(template.gameObject, parent, false);
+            var go = Control(UiTemplates.InputField, "CreateInputField", parent);
+            if (go == null) return null;
             go.name = "InputField";
             go.SetActive(true);
             foreach (var extra in go.GetComponentsInChildren<UIGamePad>(true)) UnityEngine.Object.Destroy(extra);
@@ -487,7 +529,125 @@ namespace Runeskald.UI
             return field;
         }
 
-        private static readonly System.Reflection.FieldInfo InputFieldMember = typeof(TextInput).GetField("m_inputField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        private static bool Available(string builder)
+        {
+            if (ControlsAvailable) return true;
+            Log.Warn(builder + " before the game's controls exist; use GameUI.ControlsReady.");
+            return false;
+        }
+
+        // The inventory's controls are made to be copied in place; those of the settings window are cleaned first.
+        private static GameObject Control(Component source, string builder, Transform parent)
+        {
+            if (!Available(builder)) return null;
+            if (source == null) { Log.Warn(builder + ": the game has no such control in this scene."); return null; }
+            if (InventoryGui.instance != null)
+            {
+                var copy = UnityEngine.Object.Instantiate(source.gameObject, parent, false);
+                UiTemplates.Unstretch((RectTransform)copy.transform, ((RectTransform)source.transform).rect.size);
+                return copy;
+            }
+            var go = UiTemplates.Copy(source.gameObject, source.name);
+            UiTemplates.Place(go, parent, null);
+            return go;
+        }
+
+        // ---------------- Controls of the settings window ----------------
+
+        /// <summary>
+        /// A copy of the slider of the game's settings window. <paramref name="valueText"/> writes the value at its right end
+        /// (left out: no text). Null while <see cref="ControlsAvailable"/> is false.
+        /// </summary>
+        public static Slider CreateSlider(Transform parent, float min, float max, float value, Action<float> onChanged, bool wholeNumbers = false, Func<float, string> valueText = null, Vector2? size = null)
+        {
+            if (!(max > min)) throw new ArgumentException("the largest value must be above the smallest", "max");
+            if (!Available("CreateSlider") || UiTemplates.Slider == null) return null;
+            var go = UiTemplates.Copy(UiTemplates.Slider.gameObject, "Slider");
+            var s = go.GetComponent<Slider>();
+            s.onValueChanged = new Slider.SliderEvent(); // drops the game's setting
+            s.wholeNumbers = wholeNumbers;
+            s.minValue = min; s.maxValue = max;
+            s.value = value;
+            s.interactable = true;
+            TMP_Text shown = null;
+            foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (valueText != null && shown == null && t.name == "Value") { shown = t; continue; }
+                UnityEngine.Object.DestroyImmediate(t.gameObject); // the caller labels it
+            }
+            if (shown != null)
+            {
+                var rt = shown.rectTransform;
+                rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(12f, 0f); rt.sizeDelta = new Vector2(60f, 20f);
+                shown.alignment = TextAlignmentOptions.Left;
+                shown.gameObject.SetActive(true);
+                shown.text = valueText(s.value);
+            }
+            s.onValueChanged.AddListener(v => UiTemplates.Guard(() =>
+            {
+                if (shown != null) shown.text = valueText(v);
+                if (onChanged != null) onChanged(v);
+            }, "Slider"));
+            UiTemplates.Place(go, parent, size);
+            return s;
+        }
+
+        /// <summary>
+        /// A copy of the dropdown of the game's settings window. "$key" options are translated. <paramref name="onChanged"/>
+        /// gets the place of the choice in the list. Null while <see cref="ControlsAvailable"/> is false.
+        /// </summary>
+        public static TMP_Dropdown CreateDropdown(Transform parent, IList<string> options, int selected, Action<int> onChanged, Vector2? size = null)
+        {
+            if (options == null || options.Count == 0) throw new ArgumentException("a dropdown needs at least one option", "options");
+            if (!Available("CreateDropdown") || UiTemplates.Dropdown == null) return null;
+            var go = UiTemplates.Copy(UiTemplates.Dropdown.gameObject, "Dropdown");
+            var d = go.GetComponent<TMP_Dropdown>();
+            d.onValueChanged = new TMP_Dropdown.DropdownEvent(); // drops the game's setting
+            for (int i = go.transform.childCount - 1; i >= 0; i--)
+            {
+                // The setting's name stands beside the box as a second label.
+                var c = go.transform.GetChild(i);
+                if (c.GetComponent<TMP_Text>() != null && d.captionText != null && c != d.captionText.transform) UnityEngine.Object.DestroyImmediate(c.gameObject);
+            }
+            d.ClearOptions();
+            var texts = new List<string>();
+            foreach (var o in options) texts.Add(UiTemplates.Translated(o));
+            d.AddOptions(texts);
+            d.value = Mathf.Clamp(selected, 0, options.Count - 1);
+            d.interactable = true;
+            if (onChanged != null) d.onValueChanged.AddListener(i => UiTemplates.Guard(() => onChanged(i), "Dropdown"));
+            UiTemplates.Place(go, parent, size);
+            d.RefreshShownValue();
+            return d;
+        }
+
+        /// <summary>
+        /// A button that shows the key of <paramref name="entry"/> and lets the player press a new one. Null while
+        /// <see cref="ControlsAvailable"/> is false.
+        /// </summary>
+        public static KeyField CreateKeyField(Transform parent, ConfigEntry<KeyboardShortcut> entry, Vector2? size = null)
+        {
+            if (entry == null) throw new ArgumentNullException("entry");
+            return MakeKeyField(parent, entry, null, size);
+        }
+
+        /// <summary>The same for a gamepad binding: one button, or a second one pressed while the first is held.</summary>
+        public static KeyField CreateGamepadField(Transform parent, ConfigEntry<Runeskald.Input.GamepadChord> entry, Vector2? size = null)
+        {
+            if (entry == null) throw new ArgumentNullException("entry");
+            return MakeKeyField(parent, null, entry, size);
+        }
+
+        private static KeyField MakeKeyField(Transform parent, ConfigEntry<KeyboardShortcut> key, ConfigEntry<Runeskald.Input.GamepadChord> pad, Vector2? size)
+        {
+            var b = CreateButton(parent, "", null, size ?? new Vector2(200f, 40f));
+            if (b == null) return null;
+            b.name = "KeyField";
+            var f = b.gameObject.AddComponent<KeyField>();
+            f.Setup(b, key, pad);
+            return f;
+        }
 
         // ---------------- Escape ----------------
 
@@ -521,7 +681,16 @@ namespace Runeskald.UI
 
         private static bool MenuShowPrefix()
         {
-            if (EscapeWindows.Count == 0) return true;
+            var top = TopEscapeWindow();
+            if (top == null || !EscapePressed()) return true; // another caller of Show: untouched
+            if (Runeskald.Input.InputState.IsTyping) return false; // the text field leaves focus; the window stays open
+            top.SetActive(false);
+            return false;
+        }
+
+        private static GameObject TopEscapeWindow()
+        {
+            if (EscapeWindows.Count == 0) return null;
             EscapeWindows.RemoveAll(w => w == null);
             GameObject top = null;
             foreach (var w in EscapeWindows)
@@ -529,14 +698,13 @@ namespace Runeskald.UI
                 if (!w.activeInHierarchy) continue;
                 if (top == null || w.transform.GetSiblingIndex() > top.transform.GetSiblingIndex()) top = w;
             }
-            if (top == null) return true;
-            bool pressed;
-            try { pressed = ZInput.GetKeyDown(KeyCode.Escape, true) || ZInput.GetButtonDown("JoyMenu"); }
-            catch (Exception) { pressed = false; }
-            if (!pressed) return true; // another caller of Show: untouched
-            if (Runeskald.Input.InputState.IsTyping) return false; // the text field leaves focus; the window stays open
-            top.SetActive(false);
-            return false;
+            return top;
+        }
+
+        private static bool EscapePressed()
+        {
+            try { return ZInput.GetKeyDown(KeyCode.Escape, true) || ZInput.GetButtonDown("JoyMenu"); }
+            catch (Exception) { return false; }
         }
     }
 

@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.5.0
+
+Menus, keys and key hints for mods:
+
+- A mod can put its own entries in the start menu. They look like the game's, work with mouse, arrows and gamepad, and the
+  menu is drawn closer together when many mods add one, so Quit stays on the screen.
+- Mod windows can be opened in the start menu too, not only in a world. Escape closes them there as well.
+- New controls that look like those of the game's settings: sliders and dropdowns.
+- Key fields: the player clicks the field and presses the new key, with Ctrl, Shift or Alt, or a gamepad button with a
+  second one held. Escape keeps the old key, Delete removes it. The game does not react to the key while a field waits.
+- Mods can show their keys in the game's key hints at the bottom of the screen, for an item, a build piece or their own
+  condition. The hint follows when the player changes the key, and shows gamepad buttons while a gamepad is used.
+- Gamepad buttons can be changed in a mod's config file: `JoyLBumper + JoyButtonY`. A wrong name is logged with the closest
+  right one.
+- Two mods on the same key are named in the log. `runeskald keys` in the console (F5) lists every mod key and what it shares,
+  with the game's own keys too.
+
+Fixed:
+
+- A button made by a mod directly in a window in a world could grow over the whole window. It now has the size asked for.
+
+For mod makers: `MainMenu`, `ModKeyHints`, `KeyField` and `GamepadChord` are new; `GameUI.CreateSlider`, `CreateDropdown`,
+`CreateKeyField`, `CreateGamepadField`, `ControlsReady`; `HotkeyOptions.Gamepad` and `ExactModifiers`; `Hotkeys.SharedKeys`.
+No existing API changed.
+
+Tested and passed on this version (automated runs, in the real game where it says so):
+
+- 234 Runeskald tests and 66 Preloader tests; no public API removed or changed since 1.2.3.
+- In the game, 66 of 66 checks in one session through the start menu, a world and back to the start menu, with a simulated
+  keyboard and gamepad: menu entries and their order, every control in both places, their size in the window, binding and
+  removing keys, key hints for an item, a build piece and a condition, hints with a gamepad, and shared keys.
+- The same 66 checks pass with CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink,
+  Equipment Sheet and Jotunn 2.30.3 installed.
+
+Not tested: a real gamepad in a player's hands, other languages and other screen sizes.
+
 ## 1.4.0
 
 Game assets in mods:

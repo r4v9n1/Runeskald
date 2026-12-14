@@ -14,7 +14,7 @@ namespace Runeskald.Assets
     /// The game's own meshes, materials, icons, sounds and prefabs by name, in code and inside your Unity bundle.
     /// In Unity, name an asset or a child object <c>rs~Name</c> (a stand-in) and use it where the game's asset should be;
     /// Runeskald puts the game's own there when you add the prefab (<c>Items.Add</c>, <c>Pieces.Add</c>, <c>Prefabs.Register</c>) or call
-    /// <see cref="FillBundle"/> or <see cref="Fill"/>. <c>rs~SwordIron~attach</c> means the child "attach" of the prefab
+    /// <see cref="FillBundle"/> or <see cref="Fill(GameObject)"/>. <c>rs~SwordIron~attach</c> means the child "attach" of the prefab
     /// SwordIron, and <c>rs~SwordIron#1</c> its second material or icon. Only a field that holds a stand-in is changed.
     /// The console command <c>runeskald assets SwordIron</c> lists what a prefab has, with the stand-in names.
     /// </summary>
@@ -338,7 +338,7 @@ namespace Runeskald.Assets
 
         /// <summary>
         /// Fills the stand-ins in every prefab, material and data asset of your bundle, effect prefabs your items use included.
-        /// Call it once, right after loading the bundle. Prefabs with stand-ins as child objects also need <see cref="Fill"/>.
+        /// Call it once, right after loading the bundle. Prefabs with stand-ins as child objects also need <see cref="Fill(GameObject)"/>.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void FillBundle(AssetBundle bundle)

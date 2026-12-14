@@ -13,9 +13,9 @@ namespace Runeskald.Core
             ModCommands.Add(new CommandDef
             {
                 Name = "runeskald",
-                Description = "Runeskald status: session, modules and registered content; \"runeskald report [local]\" writes the support report, \"runeskald translations [reload]\" shows and reads translations, \"runeskald assets <prefab>\" lists a prefab's meshes, materials, icons and sounds",
+                Description = "Runeskald status: session, modules and registered content; \"runeskald report [local]\" writes the support report, \"runeskald translations [reload]\" shows and reads translations, \"runeskald assets <prefab>\" lists a prefab's meshes, materials, icons and sounds, \"runeskald keys\" lists the mods' hotkeys and the keys used twice",
                 Run = Run,
-                Options = () => new List<string> { "modules", "mods", "state", "translations", "assets", "report" },
+                Options = () => new List<string> { "modules", "mods", "state", "translations", "assets", "keys", "report" },
             });
         }
 
@@ -32,6 +32,14 @@ namespace Runeskald.Core
             {
                 if (string.IsNullOrEmpty(c.Arg(1))) c.Reply("Usage: runeskald assets <prefab>, for example: runeskald assets SwordIron");
                 else foreach (string line in Assets.GameAssets.Describe(c.Arg(1))) c.Reply(line);
+                return;
+            }
+            if (what == "keys")
+            {
+                foreach (string line in Input.Hotkeys.DescribeAll()) c.Reply(line);
+                var shared = Input.Hotkeys.SharedKeys();
+                c.Reply(shared.Count == 0 ? "No key is used twice." : "Used twice:");
+                foreach (string line in shared) c.Reply("  " + line);
                 return;
             }
             if (what == "translations") { Localization.Translations.Command(c.Arg(1) == "reload", c.Reply); return; }

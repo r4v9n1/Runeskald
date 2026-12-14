@@ -1,6 +1,6 @@
 # Runeskald
 
-Current release: **1.4.0**
+Current release: **1.5.0**
 
 A shared library for Valheim mods. Players install it because a mod needs it; it adds nothing to the game by itself.
 All R4V9N1 mods (CheckMyStuff, BrennivinProtection, LightMyFire, HereComesTheVein, InventoryLink) need Runeskald
@@ -40,7 +40,7 @@ you press OK.
 - **Version checks**: server and client compare mod lists when a player joins; a refused player sees the reasons on the connect-error screen.
 - **Config sync**: the server's values for synced settings apply while on that server and are never written to the player's own cfg file.
 - **Content**: items, pieces, recipes, status effects, station conversions and custom skills that stay in the save.
-- **UI and input**: windows and controls copied from the game's own inventory screen; hotkeys that are ignored while typing.
+- **UI and input**: windows and controls that look like the game's own, in the start menu and in a world; start menu entries; key hints; fields where the player presses a new key; hotkeys that are ignored while typing.
 - **Shared objects**: a mod asks a chest's (or any object's) current owner for it, the way the game does when a chest is opened, so two players never change one chest from old data and items are never lost or duplicated.
 - **Clear join refusals**: a refused player gets a "Copy list" button with every mod to install, update or remove and its Hexium/Thunderstore links (Hexium first); servers can also compare mod content (warn by default).
 - **Admin panel**: admins see the server's players, mods and synced settings in game and change settings with a confirmed answer; `runeskald report` writes one support file.
@@ -68,7 +68,7 @@ editor the API help, and `Runeskald.pdb` gives line numbers in error traces when
 Or get it from NuGet with one line in your .csproj (the same DLL and help file as this package):
 
 ```xml
-<PackageReference Include="R4V9N1.Runeskald" Version="1.4.0" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="R4V9N1.Runeskald" Version="1.5.0" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 `ExcludeAssets="runtime"` keeps `Runeskald.dll` out of your mod's output: players install Runeskald once, as its own

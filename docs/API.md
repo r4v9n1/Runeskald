@@ -41,9 +41,9 @@ Runeskald: a shared library for Valheim mods. Mods depend on it with [BepInDepen
 - `const string Guid = "r4v9n1.runeskald"`
 - `const string Name = "Runeskald"`
 - `const string PluginGuid = "r4v9n1.runeskald"`
-- `const string PluginVersion = "1.4.0"`
+- `const string PluginVersion = "1.5.0"`
 - `const string ThunderstorePackage = "R4V9N1-Runeskald"` - Runeskald's package id (the same on Hexium/Thunderstore), used for its download link when a join is refused.
-- `const string Version = "1.4.0"`
+- `const string Version = "1.5.0"`
 - `new RuneskaldPlugin()`
 
 ### Session
@@ -558,6 +558,26 @@ Per-world mod data, kept by the server (single player, host or dedicated server)
 
 ## Runeskald.Input
 
+### GamepadChord
+
+*class sealed*
+
+One gamepad button, or two pressed together, as a config value the player can change: `Config.Bind("Keys", "Open (gamepad)", new GamepadChord("JoyButtonY", "JoyLBumper"), "...")` is written to the file as "JoyLBumper + JoyButtonY". Give the entry to `HotkeyOptions.Gamepad`. A name that is no gamepad button is refused when the file is read, with the closest real name in the log, and the old value stays.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, A gamepad binding in the local config file; nothing is sent.
+
+- `bool Equals(GamepadChord other)`
+- `bool Equals(object obj)`
+- `bool IsSet { get; }`
+- `int GetHashCode()`
+- `new GamepadChord(string button, string modifier = "")`
+- `static bool TryParse(string text, ref GamepadChord chord)`
+- `static GamepadChord Parse(string text)` - Reads "JoyButtonY" or "JoyLBumper + JoyButtonY"; upper and lower case and the Joy in front do not matter.
+- `static readonly GamepadChord None` - No button.
+- `string Button { get; }` - The button that fires, by the game's name ("JoyButtonY"); empty for no binding.
+- `string Modifier { get; }` - The button held with it ("JoyLBumper"), or empty.
+- `string ToString()`
+
 ### Hotkey
 
 *class sealed*
@@ -568,6 +588,7 @@ One registered hotkey. Remove it with `Hotkey.Remove`; switch it with `Hotkey.En
 
 - `bool Enabled`
 - `string Describe()` - The current key as the player set it in the config ("F7", "LeftControl + K").
+- `string DescribeGamepad()` - The gamepad binding in force ("JoyLBumper + JoyButtonY"), or empty.
 - `void Remove()`
 
 ### HotkeyOptions
@@ -577,7 +598,9 @@ One registered hotkey. Remove it with `Hotkey.Remove`; switch it with `Hotkey.En
 > Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Options of Hotkeys.
 
 - `bool AllowInMenus` - Also fire while a game window (inventory, map, menu) is open. Never fires while typing.
+- `bool ExactModifiers` - Only fire when no other modifier key is held: without it (the default) a hotkey on K also fires on Ctrl+K. For the gamepad, a single button then stays quiet while it completes another hotkey's two-button binding.
 - `bool RequirePlayer` - Only fire while the local player exists (in the world, alive or not). Default true.
+- `ConfigEntry<GamepadChord> Gamepad` - The gamepad binding as a config entry, so the player can change it. Used instead of `HotkeyOptions.GamepadButton`.
 - `HotkeyTrigger Trigger`
 - `new HotkeyOptions()`
 - `string GamepadButton` - Optional gamepad button, by the game's button name ("JoyButtonY", "JoyLTrigger", "JoyDPadUp", ...), with an optional modifier button held ("JoyLBumper"). Leave empty for keyboard only.
@@ -594,6 +617,7 @@ Mod hotkeys from BepInEx KeyboardShortcut config entries, so players rebind them
 - `static bool IsDown(KeyboardShortcut shortcut)` - True on the frame the shortcut went down (main key pressed with its modifiers held). For your own polling.
 - `static bool IsHeld(KeyboardShortcut shortcut)` - True while the shortcut is held.
 - `static Hotkey Add(ConfigEntry<KeyboardShortcut> entry, Action onTrigger, HotkeyOptions options = null)` - Registers a hotkey. `onTrigger` runs on the main thread; one failing hotkey never stops the others.
+- `static List<string> SharedKeys()` - The keys that two mods, or a mod and the game, react to at the same time, one line each, empty when there are none ("F7: some.mod (Keys / Open) and other.mod (General / Menu)"). The player also sees them with "runeskald keys", and keys shared by two mods are logged once. Gamepad buttons are compared between mods only: the game uses all of them.
 
 ### HotkeyTrigger
 
@@ -618,7 +642,7 @@ What the player is doing with keyboard and mouse right now. Use it before acting
 - `static bool GamepadActive { get; }` - True when the player uses a gamepad right now.
 - `static bool IsBlocked { get; }` - True when the player should not act on keys: typing, a window open, or a Runeskald window that blocks input.
 - `static bool IsMenuOpen { get; }` - True while a game window takes the input: menu, inventory, trader, text viewer, large map, barber or free camera.
-- `static bool IsTyping { get; }` - True while text is being typed: chat, console, a text box (signs, names), a map pin name, the build search, or a focused text field of a mod window.
+- `static bool IsTyping { get; }` - True while text is being typed: chat, console, a text box (signs, names), a map pin name, the build search, a focused text field of a mod window, or a key field waiting for a key.
 
 ## Runeskald.Localization
 
@@ -1187,31 +1211,136 @@ Short ways to tell the player something, the game's own way. Every call is safe 
 
 *class static*
 
-Valheim-looking UI built from the game's own fonts, sprites and controls (copied from the inventory screen), so mod windows match the game and follow its UI scale. Also: inventory open/close events and input blocking for mod windows.
+Valheim-looking UI built from the game's own fonts, sprites and controls (copied from the inventory screen, the start menu and the settings window), so mod windows match the game and follow its UI scale, in a world and in the start menu. Also: inventory open/close events and input blocking for mod windows.
 
 > Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Builds local windows and input blocking; nothing is sent.
 
+- `static bool ControlsAvailable { get; }` - True when the builders below have something to copy right now.
 - `static bool IsBlockingInput { get; }` - True while any mod window blocks game input.
-- `static Button CreateButton(Transform parent, string text, Action onClick, Vector2? size = null)` - A copy of the inventory's craft button with new text and click action. Null before the inventory exists.
+- `static Button CreateButton(Transform parent, string text, Action onClick, Vector2? size = null)` - A copy of the game's button with new text and click action. Null while `GameUI.ControlsAvailable` is false.
 - `static event Action InventoryHidden`
 - `static event Action<Container> InventoryShown` - The inventory screen opened (argument: the opened container, or null).
 - `static event Action<InventoryGui> TemplatesReady` - The inventory screen was created: game controls can now be copied (fires again after each new world).
+- `static event Action<UiScene> ControlsReady` - Game controls can be copied: the start menu is ready, or the inventory screen was created in a world. Comes again with every menu and every world; a window on `GameUI.Canvas` stays, so keep it and do not make it twice.
 - `static GameObject CreateItemSlot(Transform parent)` - A copy of the inventory's item slot (background, icon, amount, durability, quality children). Null before the inventory exists.
+- `static KeyField CreateGamepadField(Transform parent, ConfigEntry<GamepadChord> entry, Vector2? size = null)` - The same for a gamepad binding: one button, or a second one pressed while the first is held.
+- `static KeyField CreateKeyField(Transform parent, ConfigEntry<KeyboardShortcut> entry, Vector2? size = null)` - A button that shows the key of `entry` and lets the player press a new one. Null while `GameUI.ControlsAvailable` is false.
 - `static RectTransform CreatePanel(Transform parent, string name, Vector2 size)` - A panel with the inventory's background image (copied, so it follows the game's look).
-- `static RectTransform CreateScrollList(Transform parent, Vector2 size)` - A vertical scroll view of the given size (a mask and a copy of the inventory's recipe-list scrollbar). Returns the content RectTransform (VerticalLayoutGroup + ContentSizeFitter); add children to it. Null before the inventory exists.
+- `static RectTransform CreateScrollList(Transform parent, Vector2 size)` - A vertical scroll view of the given size (a mask and a copy of the game's scrollbar). Returns the content RectTransform (VerticalLayoutGroup + ContentSizeFitter); add children to it. Null while `GameUI.ControlsAvailable` is false.
 - `static RectTransform CreateWindow(string name, Vector2 size, string title = null, bool draggable = true, bool blockInput = true)` - A centred window with the inventory's wooden background, a title and optional dragging; hidden until shown.
+- `static Slider CreateSlider(Transform parent, float min, float max, float value, Action<float> onChanged, bool wholeNumbers = false, Func<float, string> valueText = null, Vector2? size = null)` - A copy of the slider of the game's settings window. `valueText` writes the value at its right end (left out: no text). Null while `GameUI.ControlsAvailable` is false.
 - `static Sprite Sprite(string name)` - A loaded game sprite by name ("panel_separator", "item_background", ...); null when not loaded.
 - `static TextMeshProUGUI CreateText(Transform parent, string text, float size = 18, GameFont font = 1, TextAlignmentOptions align = 513)` - Text in a game font. "$key" text is translated.
+- `static TMP_Dropdown CreateDropdown(Transform parent, IList<string> options, int selected, Action<int> onChanged, Vector2? size = null)` - A copy of the dropdown of the game's settings window. "$key" options are translated. `onChanged` gets the place of the choice in the list. Null while `GameUI.ControlsAvailable` is false.
 - `static TMP_FontAsset Font(GameFont which)` - A game font. Falls back to any font the game's UI uses, then TextMeshPro's default.
-- `static TMP_InputField CreateInputField(Transform parent, string text, Action<string> onSubmit, Vector2? size = null)` - A copy of the game's text input field (the sign and text dialog). `onSubmit` runs on Enter or when focus leaves with a changed text. Null before the text dialog exists.
-- `static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged)` - A copy of the inventory's PvP toggle, a 22 px box. Null before the inventory exists.
-- `static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged, float size)` - A copy of the inventory's PvP toggle as a square box of `size` px, without the PvP label (the caller labels it). Null before the inventory exists.
+- `static TMP_InputField CreateInputField(Transform parent, string text, Action<string> onSubmit, Vector2? size = null)` - A copy of the game's text input field. `onSubmit` runs on Enter or when focus leaves with a changed text. Null while `GameUI.ControlsAvailable` is false.
+- `static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged)` - A copy of the game's toggle, a 22 px box. Null while `GameUI.ControlsAvailable` is false.
+- `static Toggle CreateToggle(Transform parent, bool value, Action<bool> onChanged, float size)` - A copy of the game's toggle as a square box of `size` px, without a label (the caller labels it). Null while `GameUI.ControlsAvailable` is false.
 - `static Transform Canvas { get; }` - A screen canvas for mod windows, drawn above the game's HUD, with the same scaling as the game's own UI.
 - `static UITooltip AddTooltip(GameObject target, string topic, string text)` - Adds the game's tooltip to any element (copies the tooltip prefab from the inventory).
 - `static void BlockInputWhileActive(GameObject window)` - While `window` is active, the player does not move, attack or look around, and the mouse cursor is free. The block ends by itself when the window is hidden or destroyed.
 - `static void CloseOnEscape(GameObject window)` - While `window` is active, Escape (or the gamepad menu button) closes it instead of opening the game menu; the topmost such window closes first. Escape while a text field of it has focus only leaves the field.
 - `static void SetSlot(GameObject slot, ItemDrop.ItemData item)` - Shows an item in a slot made by `GameUI.CreateItemSlot`, the way the inventory does (null clears it).
 - `static void StopBlocking(GameObject window)`
+
+### HintLine
+
+*class sealed*
+
+One line of a key hint: what it does and the key that does it, always the one that is bound right now.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Text and keys of one local key hint.
+
+- `static HintLine For(string text, ConfigEntry<KeyboardShortcut> key, ConfigEntry<GamepadChord> gamepad = null)` - A line for bindings of a mod's config; without a gamepad entry the line is not shown to gamepad players.
+- `static HintLine For(string text, Hotkey hotkey)` - A line for a mod's hotkey, with its keyboard and gamepad binding. "$key" text is translated.
+- `static HintLine ForGameButton(string text, string button, string gamepad = null)` - A line for a button of the game as the player bound it: "Attack", "Use", or two together, "AltPlace + Attack". `gamepad` names other buttons for gamepad players ("JoyLTrigger + JoyButtonX"); left out, it is the same button there.
+
+### KeyField
+
+*class sealed*, based on `MonoBehaviour`
+
+A button that shows a binding and changes it: click it, press the new key (with Ctrl, Shift or Alt held if wanted). Escape or a click elsewhere leaves it as it was, Delete or Backspace removes it. Made with `GameUI.CreateKeyField` and `GameUI.CreateGamepadField`; the config entry is written at once.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Reads the local keyboard or gamepad and writes the local config file.
+
+- `bool IsListening { get; }`
+- `Button Button { get; }`
+- `new KeyField()`
+- `static bool IsCapturing { get; }` - True while any key field waits for a key, and in the frame it got one; hotkeys stay quiet then.
+- `void Cancel()` - Stops waiting and keeps the old key.
+- `void Listen()` - Starts waiting for the new key, as a click does.
+
+### KeyHint
+
+*class sealed*
+
+Key hints of one mod for one moment, from `UI.ModKeyHints`.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, A group of local key hints.
+
+- `bool Enabled { get; set; }`
+- `bool ReplaceGameHints { get; set; }` - Hide the game's lines and show only those of mods. When several such hints fit, the more exact one wins (selected piece, then item, then condition), then the higher `KeyHint.Priority`.
+- `int Priority { get; set; }`
+- `void Refresh()` - Writes the texts again. New bindings and languages show by themselves; this is for anything else a text depends on.
+- `void Remove()`
+
+### MainMenu
+
+*class static*
+
+Entries of mods in the game's start menu, made from the game's own entries, in an order that is the same on every start. Call `MainMenu.AddButton` once in Awake; the entry comes back every time the player returns to the menu. Keyboard and gamepad walk through it like through the game's own.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Adds entries to the local start menu, before any session.
+
+- `static MenuEntry AddButton(string text, Action onClick, MenuPlace place = 1, int order = 0)` - Adds an entry to the start menu, for good. `order` sorts entries at the same place, smaller first; entries with the same order stand by the GUID of their mods, then by text. The rows move closer together when there are more than the game made room for. `onClick` can open a window made with `GameUI.CreateWindow`.
+
+### MenuEntry
+
+*class sealed*
+
+An entry of the start menu made with `MainMenu.AddButton`.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, One entry of the local start menu.
+
+- `bool Visible { get; set; }`
+- `Button Button { get; }` - The button in the open start menu; null in a world and before the menu exists.
+- `string Text { get; set; }` - The entry's text; "$key" text is translated, also after a language change.
+- `void Remove()`
+
+### MenuPlace
+
+*enum*
+
+The game entry a mod's main menu entry stands behind.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, A place in the local start menu.
+
+- `AfterCredits = 2`
+- `AfterSettings = 1`
+- `AfterStartGame = 0`
+
+### ModKeyHints
+
+*class static*
+
+Key hints of mods in the game's own hint bar at the bottom of the screen: for an item in hand, for a selected build piece, or while a condition holds. They are shown where the game shows its weapon or building hints, look like them, follow the player's bindings and the controller in use, and stay away when the player switched key hints off.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Draws key hints on the local screen; nothing is sent.
+
+- `static KeyHint ForItem(string itemPrefab, HintLine[] lines)` - Hints while this item is in the player's hands (prefab name, "SwordIron"), also for a tool while building with it.
+- `static KeyHint ForPiece(string piecePrefab, HintLine[] lines)` - Hints while this build piece is selected (prefab name, "piece_workbench").
+- `static KeyHint When(Func<bool> condition, HintLine[] lines)` - Hints while `condition` is true. It is asked every frame while weapon or building hints are on screen, so keep it cheap.
+
+### UiScene
+
+*enum*
+
+Where the game's controls can be copied from.
+
+> Runs on: the player's game. Needs Runeskald on: the calling machine only. Vanilla-safe: yes, Names where local controls can be built.
+
+- `MainMenu = 0`
+- `World = 1`
 
 ## Runeskald.Worldgen
 
